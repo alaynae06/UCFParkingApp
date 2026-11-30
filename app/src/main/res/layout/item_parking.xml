@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp"
+    android:background="@drawable/bg_box"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <!-- letter badge (A, B, L, or P for lots) -->
+    <TextView
+        android:id="@+id/txt_badge"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/bg_box"
+        android:gravity="center"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/txt_name"
+                style="@style/Ucf.BodyBold" />
+
+            <!-- status tag: Open / Filling fast / Full -->
+            <TextView
+                android:id="@+id/txt_status"
+                style="@style/Ucf.Tag" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txt_subtitle"
+            style="@style/Ucf.Caption"
+            android:layout_marginTop="2dp" />
+
+        <!-- capacity bar: weights are set in code -->
+        <LinearLayout
+            android:id="@+id/bar_container"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_pill"
+            android:backgroundTint="@color/ucf_track"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/bar_fill"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="50"
+                android:background="@drawable/bg_pill" />
+
+            <View
+                android:id="@+id/bar_empty"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="50" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- right side: % full and spaces left -->
+    <LinearLayout
+        android:id="@+id/col_percent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/txt_percent"
+            style="@style/Ucf.Title"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/txt_left"
+            style="@style/Ucf.Caption" />
+    </LinearLayout>
+</LinearLayout>

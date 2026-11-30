@@ -1,0 +1,940 @@
+package com.example.myapplication;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.DateUtils;
+import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.OnMapReadyCallback;
+import com.google.android.gms.maps.SupportMapFragment;
+import com.google.android.gms.maps.model.BitmapDescriptor;
+import com.google.android.gms.maps.model.BitmapDescriptorFactory;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.LatLngBounds;
+import com.google.android.gms.maps.model.Marker;
+import com.google.android.gms.maps.model.MarkerOptions;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.example.myapplication.ParkingSpot.Permit;
+
+public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCallback {
+
+    public static final String EXTRA_REPORT_GARAGE = "report_garage";
+
+    // data
+    private final List<ParkingSpot> allSpots = ParkingData.all();
+    private Permit selectedPermit = null;          // null = "All permits"
+    private String searchQuery = "";
+
+    // views
+    private BottomSheetBehavior<LinearLayout> sheetBehavior;
+    private LinearLayout bottomSheet;
+    private View mapButtons;
+    private View btnSeeAll;
+    private View sheetScroll;
+    private LinearLayout listGarages;
+    private TextView txtSheetTitle, txtNoResults, txtLastUpdated;
+    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
+    private boolean lastFetchFailed = false;
+    private final Runnable refreshTask = new Runnable() {
+        @Override
+        public void run() {
+            GarageApi.refresh(MapHomeActivity.this, success -> {
+                lastFetchFailed = !success;
+                GarageApi.applyTo(allSpots);
+                render();
+            });
+            refreshHandler.postDelayed(this, GarageApi.REFRESH_MS);
+        }
+    };
+    private View bannerPrediction;
+    private EditText inputSearch;
+    private ImageView btnClearSearch;
+    private final Map<TextView, Permit> chipPermits = new HashMap<>();
+
+    // center the map on UCF main campus
+    private static final LatLng UCF_CENTER = new LatLng(28.6024, -81.2001);
+    private static final float CAMPUS_ZOOM = 15.5f;
+
+    private GoogleMap map;
+    private boolean userMovedMap = false;
+    private List<ParkingSpot> shownSpots = new ArrayList<>();
+    private View searchArea;
+    private boolean centerAfterPermission = false;
+    private static boolean askedForLocation = false;
+    private final ActivityResultLauncher<String[]> locationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (hasLocationPermission()) {
+                    enableMyLocationDot();
+                    startLocationUpdates();
+                    if (centerAfterPermission) centerOnMyLocation();
+                } else if (centerAfterPermission) {
+                    Toast.makeText(this, "Location permission is needed to find you", Toast.LENGTH_SHORT).show();
+                }
+                centerAfterPermission = false;
+            });
+
+    // live distance of user from garages
+    private LocationManager locationManager;
+    private final android.location.LocationListener locationListener = this::onLocationChanged;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        setContentView(R.layout.activity_map_home);
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+
+        listGarages = findViewById(R.id.list_garages);
+        txtSheetTitle = findViewById(R.id.txt_sheet_title);
+        txtNoResults = findViewById(R.id.txt_no_results);
+        txtLastUpdated = findViewById(R.id.txt_last_updated);
+        bannerPrediction = findViewById(R.id.banner_prediction);
+
+        searchArea = findViewById(R.id.search_bar).getParent() instanceof View
+                ? (View) findViewById(R.id.search_bar).getParent() : null;
+
+        setUpBottomSheet();
+        setUpSearch();
+        setUpChips();
+        setUpMapButtons();
+        setUpBottomNav();
+
+        if (!hasLocationPermission() && !askedForLocation) {
+            askedForLocation = true;
+            locationPermission.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION});
+        }
+
+        render();
+
+        SupportMapFragment mapFragment =
+                (SupportMapFragment) getSupportFragmentManager().findFragmentById(R.id.map_fragment);
+        if (mapFragment != null) mapFragment.getMapAsync(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        render();
+        refreshHandler.post(refreshTask);
+        startLocationUpdates();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        refreshHandler.removeCallbacks(refreshTask);
+        stopLocationUpdates();
+    }
+
+    @Override
+    protected void onDestroy() {
+        GarageApi.release();
+        super.onDestroy();
+    }
+
+    private void updateDataSourceText() {
+        String text;
+        if (GarageApi.isFresh()) {
+            String ago = DateUtils.getRelativeTimeSpanString(GarageApi.lastUpdated(),
+                    System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+            if (System.currentTimeMillis() - GarageApi.lastUpdated() < DateUtils.MINUTE_IN_MILLIS) ago = "just now";
+            text = "● Live from parking.ucf.edu · updated " + ago + " · E, F, G, Libra from driver reports";
+            if (lastFetchFailed) text += " · last refresh failed";
+        } else if (GarageApi.hasLiveData()) {
+            text = "Live counts unavailable · last update over "
+                    + (GarageApi.STALE_MS / 60000) + " min ago";
+        } else {
+            text = lastFetchFailed
+                    ? "Live counts unavailable · couldn't reach parking.ucf.edu"
+                    : "Loading live counts…";
+        }
+        txtLastUpdated.setText(text);
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        String code = intent.getStringExtra(EXTRA_REPORT_GARAGE);
+        if (code != null) showReportSheet(code);
+    }
+
+    @Override
+    public void onMapReady(@NonNull GoogleMap googleMap) {
+        map = googleMap;
+
+        map.getUiSettings().setMyLocationButtonEnabled(false);
+        map.getUiSettings().setMapToolbarEnabled(false);
+        map.getUiSettings().setZoomControlsEnabled(false);
+        map.getUiSettings().setRotateGesturesEnabled(false);
+        map.getUiSettings().setTiltGesturesEnabled(false);
+
+        updateMapPadding();
+        map.moveCamera(CameraUpdateFactory.newLatLngZoom(UCF_CENTER, CAMPUS_ZOOM));
+        map.setOnMapLoadedCallback(() -> showAllGarages(false));
+        map.setOnCameraMoveStartedListener(reason -> {
+            if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) userMovedMap = true;
+        });
+
+        map.setOnMarkerClickListener(marker -> {
+            Object tag = marker.getTag();
+            if (tag instanceof ParkingSpot) {
+                openSpot((ParkingSpot) tag);
+                return true;
+            }
+            return false;
+        });
+
+        if (hasLocationPermission()) enableMyLocationDot();
+
+        updateMarkers();
+    }
+
+    private void updateMarkers() {
+        if (map == null) return;
+        map.clear();
+        for (ParkingSpot spot : shownSpots) {
+            String snippet;
+            if (!spot.isGarage()) {
+                snippet = spot.permitLabel;
+            } else {
+                GarageStatus st = GarageStatus.of(this, spot);
+                snippet = st.hasCount ? st.bigText + " full · " + st.smallText : st.label;
+            }
+            Marker marker = map.addMarker(new MarkerOptions()
+                    .position(new LatLng(spot.lat, spot.lng))
+                    .title(spot.name)
+                    .snippet(snippet)
+                    .icon(pinIcon(spot))
+                    .anchor(0.5f, 0.5f));
+            if (marker != null) marker.setTag(spot);
+        }
+    }
+
+    private BitmapDescriptor pinIcon(ParkingSpot spot) {
+        boolean garage = spot.isGarage();
+        int size = Math.round(dp(garage ? 30 : 22));
+        int fill = garage ? GarageStatus.of(this, spot).strong : permitColor(spot.permits.iterator().next());
+
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        float r = size / 2f;
+        paint.setColor(0xFFFFFFFF);
+        canvas.drawCircle(r, r, r, paint);
+        paint.setColor(fill);
+        canvas.drawCircle(r, r, r - dp(2), paint);
+
+        paint.setColor(0xFFFFFFFF);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(dp(garage ? 13 : 10));
+        float textY = r - (paint.descent() + paint.ascent()) / 2f;
+        canvas.drawText(spot.badge(), r, textY, paint);
+
+        return BitmapDescriptorFactory.fromBitmap(bitmap);
+    }
+
+    private void showAllGarages(boolean animate) {
+        if (map == null) return;
+        userMovedMap = false;
+        LatLngBounds.Builder bounds = new LatLngBounds.Builder();
+        for (ParkingSpot s : allSpots) {
+            if (s.isGarage()) bounds.include(new LatLng(s.lat, s.lng));
+        }
+        int edge = Math.round(dp(40));
+        try {
+            if (animate) {
+                map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), edge));
+            } else {
+                map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), edge));
+            }
+        } catch (IllegalStateException e) {
+            // map not measured yet - fall back to the campus center
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(UCF_CENTER, CAMPUS_ZOOM));
+        }
+    }
+
+    private void zoomToResults() {
+        if (map == null || shownSpots.isEmpty()) return;
+        if (shownSpots.size() == 1) {
+            ParkingSpot s = shownSpots.get(0);
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(s.lat, s.lng), 17f));
+            return;
+        }
+        LatLngBounds.Builder bounds = new LatLngBounds.Builder();
+        for (ParkingSpot s : shownSpots) bounds.include(new LatLng(s.lat, s.lng));
+        map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), Math.round(dp(48))));
+    }
+
+    private void updateMapPadding() {
+        if (map == null) return;
+        View parent = (View) bottomSheet.getParent();
+        int top = searchArea != null ? searchArea.getBottom() : 0;
+        int bottom = Math.max(0, parent.getHeight() - bottomSheet.getTop());
+        map.setPadding(0, top, 0, bottom);
+    }
+
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void enableMyLocationDot() {
+        if (map != null && hasLocationPermission()) map.setMyLocationEnabled(true);
+    }
+
+    private void onLocateClicked() {
+        if (hasLocationPermission()) {
+            centerOnMyLocation();
+        } else {
+            centerAfterPermission = true;
+            locationPermission.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION});
+        }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void startLocationUpdates() {
+        if (!hasLocationPermission()) return;
+        if (locationManager == null) locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (locationManager == null) return;
+
+        Location last = lastKnownLocation();
+        if (last != null) onLocationChanged(last);
+
+        stopLocationUpdates();
+        for (String provider : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            if (locationManager.isProviderEnabled(provider)) {
+                locationManager.requestLocationUpdates(provider, 15_000, 20f, locationListener, Looper.getMainLooper());
+            }
+        }
+    }
+
+    private void stopLocationUpdates() {
+        if (locationManager != null) locationManager.removeUpdates(locationListener);
+    }
+
+    private void onLocationChanged(@NonNull Location location) {
+        ParkingData.setUserLocation(location.getLatitude(), location.getLongitude());
+        ParkingData.updateDistances(allSpots);
+        render();
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private Location lastKnownLocation() {
+        if (!hasLocationPermission()) return null;
+        LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        Location best = null;
+        if (lm != null) {
+            for (String provider : lm.getProviders(true)) {
+                Location l = lm.getLastKnownLocation(provider);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            }
+        }
+        return best;
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void centerOnMyLocation() {
+        enableMyLocationDot();
+        if (map == null) return;
+
+        Location best = lastKnownLocation();
+        if (best != null) {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(
+                    new LatLng(best.getLatitude(), best.getLongitude()), 17f));
+        } else {
+            Toast.makeText(this, "Couldn't find your location yet - showing campus", Toast.LENGTH_SHORT).show();
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(UCF_CENTER, CAMPUS_ZOOM));
+        }
+    }
+
+    private void setUpBottomSheet() {
+        bottomSheet = findViewById(R.id.bottom_sheet);
+        mapButtons = findViewById(R.id.map_buttons);
+        btnSeeAll = findViewById(R.id.btn_see_all);
+        sheetScroll = findViewById(R.id.sheet_scroll);
+        sheetBehavior = BottomSheetBehavior.from(bottomSheet);
+        sheetBehavior.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+
+        sheetBehavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
+            @Override
+            public void onStateChanged(@NonNull View sheet, int newState) {
+                updateSheetUi();
+                if (searchQuery.isEmpty() && !userMovedMap
+                        && (newState == BottomSheetBehavior.STATE_COLLAPSED
+                        || newState == BottomSheetBehavior.STATE_HALF_EXPANDED)) {
+                    showAllGarages(true);
+                }
+            }
+
+            @Override
+            public void onSlide(@NonNull View sheet, float slideOffset) {
+                updateSheetUi();
+            }
+        });
+
+        btnSeeAll.setOnClickListener(v ->
+                sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED));
+
+        bottomSheet.post(this::updateSheetUi);
+    }
+
+    private void updateSheetUi() {
+        updateMapPadding();
+        updateMapButtons();
+        updateSeeAll();
+        updateListScrollArea();
+    }
+
+    private void updateSeeAll() {
+        boolean fullScreen = bottomSheet.getTop() <= sheetBehavior.getExpandedOffset() + dp(8);
+        btnSeeAll.setVisibility(fullScreen ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void updateListScrollArea() {
+        View parent = (View) bottomSheet.getParent();
+        int hidden = Math.max(0, bottomSheet.getBottom() - parent.getHeight());
+        if (sheetScroll.getPaddingBottom() != hidden) {
+            sheetScroll.setPadding(0, 0, 0, hidden);
+        }
+    }
+
+    private void updateMapButtons() {
+        float fadeStart = dp(330);
+        float fadeEnd = dp(230);
+        float top = bottomSheet.getTop();
+        float alpha = Math.max(0f, Math.min(1f, (top - fadeEnd) / (fadeStart - fadeEnd)));
+        mapButtons.setAlpha(alpha);
+        mapButtons.setVisibility(alpha == 0f ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void setUpSearch() {
+        inputSearch = findViewById(R.id.input_search);
+        btnClearSearch = findViewById(R.id.btn_clear_search);
+
+        inputSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                searchQuery = s.toString().trim();
+                btnClearSearch.setVisibility(searchQuery.isEmpty() ? View.GONE : View.VISIBLE);
+
+                if (!searchQuery.isEmpty()
+                        && sheetBehavior.getState() == BottomSheetBehavior.STATE_COLLAPSED) {
+                    sheetBehavior.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+                }
+                render();
+            }
+        });
+
+        inputSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                hideKeyboard();
+                zoomToResults();
+                return true;
+            }
+            return false;
+        });
+
+        btnClearSearch.setOnClickListener(v -> {
+            inputSearch.setText("");
+            hideKeyboard();
+            showAllGarages(true);
+        });
+    }
+
+    private void hideKeyboard() {
+        inputSearch.clearFocus();
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(inputSearch.getWindowToken(), 0);
+    }
+
+    private void setUpChips() {
+        chipPermits.put(findViewById(R.id.chip_all), null);
+        chipPermits.put(findViewById(R.id.chip_commuter), Permit.COMMUTER);
+        chipPermits.put(findViewById(R.id.chip_resident), Permit.RESIDENT);
+        chipPermits.put(findViewById(R.id.chip_faculty), Permit.FACULTY);
+
+        for (TextView chip : chipPermits.keySet()) {
+            chip.setOnClickListener(v -> {
+                selectedPermit = chipPermits.get((TextView) v);
+                render();
+            });
+        }
+    }
+
+    private int permitColor(Permit permit) {
+        if (permit == null) return color(R.color.ucf_ink);
+        switch (permit) {
+            case RESIDENT: return color(R.color.ucf_grey);
+            case FACULTY:  return color(R.color.ucf_faculty);
+            default:       return color(R.color.ucf_ink);
+        }
+    }
+
+    private void updateChips() {
+        for (Map.Entry<TextView, Permit> entry : chipPermits.entrySet()) {
+            TextView chip = entry.getKey();
+            Permit permit = entry.getValue();
+            boolean selected = (permit == selectedPermit);
+            int permitColor = permitColor(permit);
+
+            if (selected) {
+                chip.setBackgroundTintList(ColorStateList.valueOf(permitColor));
+                chip.setTextColor(0xFFFFFFFF);
+                chip.setText(chip.getText().toString());
+            } else {
+                chip.setBackgroundTintList(null);
+                chip.setTextColor(color(R.color.ucf_ink));
+                String text = chip.getText().toString();
+                SpannableString styled = new SpannableString(text);
+                int dot = text.indexOf('●');
+                if (dot >= 0) {
+                    styled.setSpan(new ForegroundColorSpan(permitColor), dot, dot + 1,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                chip.setText(styled);
+            }
+        }
+    }
+
+    private void render() {
+        updateChips();
+
+        boolean searching = !searchQuery.isEmpty();
+        List<ParkingSpot> shown = new ArrayList<>();
+        for (ParkingSpot spot : allSpots) {
+            if (!spot.allows(selectedPermit)) continue;
+            if (searching) {
+                if (spot.matches(searchQuery)) shown.add(spot);
+            } else if (spot.isGarage()) {
+                shown.add(spot);
+            }
+        }
+
+        final String q = searchQuery;
+        Comparator<ParkingSpot> order = Comparator
+                .comparingInt((ParkingSpot s) -> searching ? -s.matchScore(q) : 0)
+                .thenComparing(s -> !s.isGarage())
+                .thenComparingInt(s -> s.isGarage() ? GarageStatus.of(this, s).sortKey : 0)
+                .thenComparingDouble(s -> s.distanceMiles);
+        shown.sort(order);
+
+        txtSheetTitle.setText(searching
+                ? "Results for “" + searchQuery + "”"
+                : "Garages near you");
+        bannerPrediction.setVisibility(searching ? View.GONE : View.VISIBLE);
+        txtNoResults.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+
+        listGarages.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (ParkingSpot spot : shown) {
+            View card = inflater.inflate(R.layout.item_parking, listGarages, false);
+            bindCard(card, spot);
+            listGarages.addView(card);
+        }
+
+        shownSpots = shown;
+        updateMarkers();
+        updateDataSourceText();
+    }
+
+    private void bindCard(View card, ParkingSpot spot) {
+        TextView badge = card.findViewById(R.id.txt_badge);
+        TextView name = card.findViewById(R.id.txt_name);
+        TextView status = card.findViewById(R.id.txt_status);
+        TextView subtitle = card.findViewById(R.id.txt_subtitle);
+        View bar = card.findViewById(R.id.bar_container);
+        View barFill = card.findViewById(R.id.bar_fill);
+        View barEmpty = card.findViewById(R.id.bar_empty);
+        View colPercent = card.findViewById(R.id.col_percent);
+        TextView percent = card.findViewById(R.id.txt_percent);
+        TextView left = card.findViewById(R.id.txt_left);
+
+        name.setText(spot.name);
+        badge.setText(spot.badge());
+
+        if (spot.isGarage()) {
+            GarageStatus st = GarageStatus.of(this, spot);
+
+            badge.setBackgroundTintList(ColorStateList.valueOf(st.soft));
+            badge.setTextColor(st.strong);
+
+            status.setVisibility(View.VISIBLE);
+            status.setText("● " + st.label);
+            status.setBackgroundTintList(ColorStateList.valueOf(st.soft));
+            status.setTextColor(st.strong);
+
+            String info = GarageStatus.isTracked(spot) ? spot.permitLabel
+                    : (st.label.equals("No recent reports") ? "Status from driver reports" : st.source);
+            subtitle.setText(info + " · " + spot.distanceText());
+
+            bar.setVisibility(View.VISIBLE);
+            barFill.setBackgroundTintList(ColorStateList.valueOf(st.strong));
+            setWeight(barFill, st.level);
+            setWeight(barEmpty, 100 - st.level);
+
+            colPercent.setVisibility(View.VISIBLE);
+            percent.setText(st.bigText);
+            left.setText(st.smallText);
+
+            card.setOnClickListener(v -> openSpot(spot));
+        } else {
+            badge.setBackgroundTintList(ColorStateList.valueOf(color(R.color.ucf_grey_soft)));
+            badge.setTextColor(permitColor(spot.permits.iterator().next()));
+            status.setVisibility(View.GONE);
+            subtitle.setText("Surface lot · " + spot.permitLabel + " · " + spot.distanceText());
+            bar.setVisibility(View.GONE);
+            colPercent.setVisibility(View.GONE);
+
+            card.setOnClickListener(v -> openSpot(spot));
+        }
+    }
+
+    private void setWeight(View view, float weight) {
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) view.getLayoutParams();
+        lp.weight = weight;
+        view.setLayoutParams(lp);
+    }
+
+    private String statusText(int percent) {
+        if (percent >= 95) return "Full";
+        if (percent >= 80) return "Filling fast";
+        return "Open";
+    }
+
+    private int statusColor(int percent) {
+        if (percent >= 95) return color(R.color.ucf_red);
+        if (percent >= 80) return color(R.color.ucf_orange);
+        return color(R.color.ucf_green);
+    }
+
+    private int statusSoftColor(int percent) {
+        if (percent >= 95) return color(R.color.ucf_red_soft);
+        if (percent >= 80) return color(R.color.ucf_orange_soft);
+        return color(R.color.ucf_green_soft);
+    }
+
+    private void openSpot(ParkingSpot spot) {
+        if (spot.isGarage()) openGarage(spot.code);
+        else showLotInfo(spot);
+    }
+
+    private void openGarage(String code) {
+        Intent intent = new Intent(this, GarageDetailActivity.class);
+        intent.putExtra(GarageDetailActivity.EXTRA_GARAGE, code);
+        startActivity(intent);
+    }
+
+    private void showLotInfo(ParkingSpot lot) {
+        String message = lot.permitLabel
+                + "\n" + lot.distanceText() + (ParkingData.hasUserLocation() ? " away" : " from the Student Union")
+                + (lot.note.isEmpty() ? "" : "\n\n" + lot.note);
+        new AlertDialog.Builder(this)
+                .setTitle(lot.name)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private ParkingSpot reportGarage;
+    private ReportStore.Type reportType = ReportStore.Type.CLOSED;
+    private int reportFloor = 0;
+    private boolean reportGarageIsHere = false;
+
+    private void showReportSheet(String presetCode) {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheet = LayoutInflater.from(this).inflate(R.layout.sheet_report, null);
+        dialog.setContentView(sheet);
+
+        pickDefaultReportGarage();
+        if (presetCode != null) {
+            for (ParkingSpot s : allSpots) {
+                if (s.isGarage() && s.code.equals(presetCode)) {
+                    reportGarageIsHere = (s == reportGarage) && reportGarageIsHere;
+                    reportGarage = s;
+                }
+            }
+        }
+        reportType = ReportStore.Type.CLOSED;
+        reportFloor = 0;
+        LinearLayout floorChips = sheet.findViewById(R.id.floor_chips);
+
+        TextView txtGarage = sheet.findViewById(R.id.txt_pick_garage);
+        TextView btnSubmit = sheet.findViewById(R.id.btn_submit_report);
+        TextView txtHint = sheet.findViewById(R.id.txt_report_hint);
+        Map<View, ReportStore.Type> options = new HashMap<>();
+        options.put(sheet.findViewById(R.id.option_closed), ReportStore.Type.CLOSED);
+        options.put(sheet.findViewById(R.id.option_full), ReportStore.Type.FULL);
+        options.put(sheet.findViewById(R.id.option_filling), ReportStore.Type.FILLING);
+        options.put(sheet.findViewById(R.id.option_open), ReportStore.Type.OPEN);
+        options.put(sheet.findViewById(R.id.option_blocked), ReportStore.Type.BLOCKED);
+
+        Runnable[] refreshRef = new Runnable[1];
+        Runnable refresh = () -> {
+            buildFloorChips(floorChips, refreshRef[0]);
+            txtGarage.setText(reportGarage.name + (reportGarageIsHere ? " · you’re here" : ""));
+            btnSubmit.setText("Report \u201C" + reportType.label + "\u201D"
+                    + (reportFloor > 0 ? " · " + reportGarage.floorName(reportFloor) : ""));
+            txtHint.setText(GarageStatus.isTracked(reportGarage) && reportFloor == 0
+                    ? reportGarage.name + " uses UCF's live count · your report shows as a note"
+                    : "Status updates once several drivers report the same thing");
+            for (Map.Entry<View, ReportStore.Type> e : options.entrySet()) {
+                boolean selected = e.getValue() == reportType;
+                e.getKey().setBackground(optionBackground(e.getValue(), selected));
+            }
+        };
+
+        refreshRef[0] = refresh;
+
+        for (Map.Entry<View, ReportStore.Type> e : options.entrySet()) {
+            e.getKey().setOnClickListener(v -> {
+                reportType = e.getValue();
+                refresh.run();
+            });
+        }
+
+        sheet.findViewById(R.id.btn_pick_garage).setOnClickListener(v -> {
+            List<ParkingSpot> garages = new ArrayList<>();
+            for (ParkingSpot s : allSpots) if (s.isGarage()) garages.add(s);
+            String[] names = new String[garages.size()];
+            int checked = 0;
+            for (int i = 0; i < garages.size(); i++) {
+                names[i] = garages.get(i).name;
+                if (garages.get(i) == reportGarage) checked = i;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Which garage?")
+                    .setSingleChoiceItems(names, checked, (d, which) -> {
+                        reportGarage = garages.get(which);
+                        reportGarageIsHere = false;
+                        reportFloor = 0;
+                        refresh.run();
+                        d.dismiss();
+                    })
+                    .show();
+        });
+
+        btnSubmit.setOnClickListener(v -> {
+            ReportStore.save(this, reportGarage.code, reportFloor, reportType);
+            dialog.dismiss();
+            render();
+            Toast.makeText(this, reportThanks(reportGarage, reportFloor, reportType), Toast.LENGTH_LONG).show();
+        });
+
+        if (ReportStore.DEMO_MODE) {
+            btnSubmit.setOnLongClickListener(v -> {
+                ReportStore.save(this, reportGarage.code, reportFloor, reportType);
+                ReportStore.addDemoReports(this, reportGarage.code, reportFloor, reportType,
+                        ReportStore.REPORTS_NEEDED - 1);
+                dialog.dismiss();
+                render();
+                Toast.makeText(this, "Demo: added " + (ReportStore.REPORTS_NEEDED - 1)
+                        + " pretend reports from other drivers", Toast.LENGTH_LONG).show();
+                return true;
+            });
+            sheet.findViewById(R.id.txt_report_title).setOnLongClickListener(v -> {
+                ReportStore.clearAll(this);
+                dialog.dismiss();
+                render();
+                Toast.makeText(this, "Demo: all reports cleared", Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
+
+        refresh.run();
+
+        dialog.setOnShowListener(d -> {
+            View container = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (container != null) container.setBackgroundColor(Color.TRANSPARENT);
+            dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+            dialog.getBehavior().setSkipCollapsed(true);
+        });
+        dialog.show();
+    }
+
+    private void buildFloorChips(LinearLayout container, Runnable onChange) {
+        container.removeAllViews();
+        for (int floor = 0; floor <= reportGarage.levels; floor++) {
+            TextView chip = new TextView(this);
+            chip.setText(floor == 0 ? "Whole garage" : reportGarage.floorName(floor));
+            chip.setTextSize(12);
+            chip.setTypeface(Typeface.DEFAULT_BOLD);
+            chip.setGravity(android.view.Gravity.CENTER);
+            int padH = Math.round(dp(14));
+            chip.setPadding(padH, 0, padH, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, Math.round(dp(32)));
+            lp.setMarginEnd(Math.round(dp(8)));
+            chip.setLayoutParams(lp);
+
+            boolean selected = floor == reportFloor;
+            chip.setBackgroundResource(selected ? R.drawable.bg_pill : R.drawable.bg_pill_outline);
+            chip.setBackgroundTintList(selected ? ColorStateList.valueOf(color(R.color.ucf_ink)) : null);
+            chip.setTextColor(selected ? 0xFFFFFFFF : color(R.color.ucf_ink));
+
+            final int f = floor;
+            chip.setOnClickListener(v -> {
+                reportFloor = f;
+                if (onChange != null) onChange.run();
+            });
+            container.addView(chip);
+        }
+    }
+
+    private String reportThanks(ParkingSpot garage, int floor, ReportStore.Type type) {
+        if (floor == 0 && GarageStatus.isTracked(garage)) {
+            return "Thanks! Your report is noted. " + garage.name + " uses UCF's live count.";
+        }
+        String where = floor > 0 ? garage.name + " " + garage.floorName(floor) : garage.name;
+        ReportStore.Summary sum = ReportStore.summary(this, garage.code, floor);
+        if (sum.confirmed == type) {
+            return "Thanks! " + where + " is now showing " + type.label + ".";
+        }
+        return "Thanks! " + where + " will show " + type.label + " once more drivers say the same.";
+    }
+
+    private void pickDefaultReportGarage() {
+        reportGarageIsHere = false;
+        Location here = lastKnownLocation();
+        if (here != null) {
+            ParkingSpot nearest = nearestGarage(here.getLatitude(), here.getLongitude());
+            if (nearest != null && ParkingData.milesBetween(here.getLatitude(), here.getLongitude(),
+                    nearest.lat, nearest.lng) < 0.1) {
+                reportGarage = nearest;
+                reportGarageIsHere = true;
+                return;
+            }
+        }
+        LatLng center = map != null ? map.getCameraPosition().target : UCF_CENTER;
+        reportGarage = nearestGarage(center.latitude, center.longitude);
+    }
+
+    private ParkingSpot nearestGarage(double lat, double lng) {
+        ParkingSpot best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (ParkingSpot s : allSpots) {
+            if (!s.isGarage()) continue;
+            double d = ParkingData.milesBetween(lat, lng, s.lat, s.lng);
+            if (d < bestDist) {
+                bestDist = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private GradientDrawable optionBackground(ReportStore.Type type, boolean selected) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        bg.setColor(color(R.color.ucf_bg));
+        if (selected) {
+            bg.setStroke(Math.round(dp(2)), optionColor(type));
+        } else {
+            bg.setStroke(Math.round(dp(1)), color(R.color.ucf_line));
+        }
+        return bg;
+    }
+
+    private int optionColor(ReportStore.Type type) {
+        switch (type) {
+            case FULL:    return color(R.color.ucf_orange);
+            case FILLING: return color(R.color.ucf_gold);
+            case OPEN:    return color(R.color.ucf_green);
+            case BLOCKED: return color(R.color.ucf_grey);
+            default:      return color(R.color.ucf_red);
+        }
+    }
+
+    private void setUpMapButtons() {
+        findViewById(R.id.btn_avatar).setOnClickListener(v -> openProfile());
+        findViewById(R.id.btn_report).setOnClickListener(v -> showReportSheet(null));
+        findViewById(R.id.btn_locate).setOnClickListener(v -> onLocateClicked());
+    }
+
+    private void openProfile() {
+        // TODO: start ProfileActivity once it exists
+        comingSoon("Profile");
+    }
+
+    private void setUpBottomNav() {
+        // nav_map: already here
+        findViewById(R.id.nav_forum).setOnClickListener(v -> comingSoon("Forum"));
+        findViewById(R.id.nav_alerts).setOnClickListener(v -> comingSoon("Alerts"));
+        findViewById(R.id.nav_profile).setOnClickListener(v -> openProfile());
+    }
+
+    private void comingSoon(String name) {
+        Toast.makeText(this, name + " coming soon", Toast.LENGTH_SHORT).show();
+    }
+
+    private int color(int resId) {
+        return ContextCompat.getColor(this, resId);
+    }
+
+    private float dp(float value) {
+        return value * getResources().getDisplayMetrics().density;
+    }
+}

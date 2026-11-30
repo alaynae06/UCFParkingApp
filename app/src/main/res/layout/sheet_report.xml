@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sheet"
+    android:orientation="vertical"
+    android:paddingHorizontal="18dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="24dp">
+
+    <!-- grab handle -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_pill"
+        android:backgroundTint="@color/ucf_track" />
+
+    <TextView
+        android:id="@+id/txt_report_title"
+        style="@style/Ucf.Title"
+        android:layout_marginTop="16dp"
+        android:text="What’s happening?"
+        android:textSize="22sp" />
+
+    <!-- which garage you're reporting on (tap to change) -->
+    <LinearLayout
+        android:id="@+id/btn_pick_garage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_pill_outline"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/txt_pick_garage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Garage B"
+            android:textColor="@color/ucf_ink"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="Change garage"
+            android:src="@drawable/ic_chevron_down"
+            android:tint="@color/ucf_ink" />
+    </LinearLayout>
+
+    <!-- which floor (chips added in code: "Whole garage", "Floor 1", ..., "Roof") -->
+    <TextView
+        style="@style/Ucf.Label"
+        android:layout_marginTop="14dp"
+        android:text="Which floor? (optional)" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingVertical="2dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/floor_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- row 1: how full it is -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="-4dp"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/option_open"
+            android:layout_width="0dp"
+            android:layout_height="108dp"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/ucf_green"
+                android:contentDescription="Spots open"
+                android:padding="12dp"
+                android:src="@drawable/ic_check" />
+
+            <TextView
+                style="@style/Ucf.BodyBold"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Spots open"
+                android:textSize="13sp"
+                android:textStyle="normal" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/option_filling"
+            android:layout_width="0dp"
+            android:layout_height="108dp"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/ucf_gold"
+                android:contentDescription="Filling up"
+                android:padding="12dp"
+                android:src="@drawable/ic_trending_up" />
+
+            <TextView
+                style="@style/Ucf.BodyBold"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Filling up"
+                android:textSize="13sp"
+                android:textStyle="normal" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/option_full"
+            android:layout_width="0dp"
+            android:layout_height="108dp"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/ucf_orange"
+                android:contentDescription="Full"
+                android:padding="12dp"
+                android:src="@drawable/ic_full" />
+
+            <TextView
+                style="@style/Ucf.BodyBold"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Full"
+                android:textSize="13sp"
+                android:textStyle="normal" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- row 2: problems -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="-4dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/option_closed"
+            android:layout_width="0dp"
+            android:layout_height="108dp"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/ucf_red"
+                android:contentDescription="Closed"
+                android:padding="12dp"
+                android:src="@drawable/ic_lock" />
+
+            <TextView
+                style="@style/Ucf.BodyBold"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Closed"
+                android:textSize="13sp"
+                android:textStyle="normal" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/option_blocked"
+            android:layout_width="0dp"
+            android:layout_height="108dp"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/ucf_grey"
+                android:contentDescription="Blocked / event"
+                android:padding="12dp"
+                android:src="@drawable/ic_cone" />
+
+            <TextView
+                style="@style/Ucf.BodyBold"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Blocked / event"
+                android:textSize="13sp"
+                android:textStyle="normal" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/btn_submit_report"
+        style="@style/Ucf.Button"
+        android:layout_marginTop="20dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:text="Report “Closed”" />
+
+    <!-- explains the check -->
+    <TextView
+        android:id="@+id/txt_report_hint"
+        style="@style/Ucf.Caption"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:gravity="center" />
+</LinearLayout>

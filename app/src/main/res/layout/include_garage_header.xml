@@ -57,6 +57,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/txt_garage_tag"
                 style="@style/Ucf.Tag"
                 android:layout_marginStart="0dp"
                 android:backgroundTint="@color/ucf_orange_soft"
@@ -67,18 +68,21 @@
                 android:textSize="11sp" />
 
             <TextView
+                android:id="@+id/txt_garage_name"
                 style="@style/Ucf.Title"
                 android:layout_marginTop="8dp"
                 android:text="Garage B"
                 android:textSize="28sp" />
 
             <TextView
+                android:id="@+id/txt_garage_permits"
                 style="@style/Ucf.Subtitle"
                 android:layout_marginTop="4dp"
                 android:text="Faculty · Commuter · Resident · 0.3 mi"
                 android:textSize="12sp" />
 
             <TextView
+                android:id="@+id/txt_garage_note"
                 style="@style/Ucf.Subtitle"
                 android:layout_marginTop="6dp"
                 android:text="Permit needed Mon–Fri, 7:30am–5:30pm"
@@ -119,6 +123,7 @@
                     android:textSize="22sp" />
 
                 <TextView
+                    android:id="@+id/txt_ring_caption"
                     style="@style/Ucf.Caption"
                     android:text="full" />
             </LinearLayout>

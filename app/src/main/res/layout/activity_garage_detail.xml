@@ -20,7 +20,7 @@
 
             <include layout="@layout/include_garage_header" />
 
-            <!-- overview/floor selection (overview view) -->
+            <!-- ===== OVERVIEW / FLOORS TABS ===== -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
@@ -36,6 +36,8 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_pill"
                     android:backgroundTint="@color/ucf_ink"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="Overview"
                     android:textColor="#FFFFFF"
@@ -46,290 +48,310 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="Floors"
                     android:textColor="@color/ucf_ink_2"
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- stat boxes -->
+            <!-- ================================================================ -->
+            <!-- OVERVIEW SECTION                                                 -->
+            <!-- ================================================================ -->
             <LinearLayout
+                android:id="@+id/section_overview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_box"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        style="@style/Ucf.Title"
-                        android:text="143"
-                        android:textColor="@color/ucf_orange"
-                        android:textSize="22sp" />
-
-                    <TextView
-                        style="@style/Ucf.Subtitle"
-                        android:text="Spaces left"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_box"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        style="@style/Ucf.Title"
-                        android:text="1,062"
-                        android:textSize="22sp" />
-
-                    <TextView
-                        style="@style/Ucf.Subtitle"
-                        android:text="Filled"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_box"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        style="@style/Ucf.Title"
-                        android:text="1,205"
-                        android:textSize="22sp" />
-
-                    <TextView
-                        style="@style/Ucf.Subtitle"
-                        android:text="Total"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- banner for predictions -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_box"
-                android:backgroundTint="@color/ucf_gold_soft"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <ImageView
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_pill"
-                    android:contentDescription="Prediction"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_clock" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        style="@style/Ucf.BodyBold"
-                        android:text="Likely full in ~20 min"
-                        android:textStyle="normal" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_marginTop="2dp"
-                        android:text="Filling about 10 min earlier than a typical Tuesday" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- chart for busy times -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_box"
-                android:orientation="vertical"
-                android:padding="20dp">
-
+                <!-- 3 stat boxes -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
+                    android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
-                    <TextView
-                        style="@style/Ucf.BodyBold"
+                    <LinearLayout
                         android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:text="Busy times"
-                        android:textSize="16sp" />
+                        android:background="@drawable/bg_box"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                    <TextView
-                        style="@style/Ucf.Tag"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="3dp"
-                        android:text="Tuesdays"
-                        android:textColor="@color/ucf_ink_2"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/txt_spaces_left"
+                            style="@style/Ucf.Title"
+                            android:text="0"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            style="@style/Ucf.Subtitle"
+                            android:text="Spaces left"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_box"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:id="@+id/txt_filled"
+                            style="@style/Ucf.Title"
+                            android:text="0"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            style="@style/Ucf.Subtitle"
+                            android:text="Filled"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_box"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:id="@+id/txt_total"
+                            style="@style/Ucf.Title"
+                            android:text="0"
+                            android:textSize="22sp" />
+
+                        <TextView
+                            style="@style/Ucf.Subtitle"
+                            android:text="Total"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
-                <!-- bars -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="100dp"
-                    android:layout_marginTop="16dp"
-                    android:gravity="bottom"
-                    android:orientation="horizontal">
+                <!-- live vs sample data -->
+                <TextView
+                    android:id="@+id/txt_data_source"
+                    style="@style/Ucf.Caption"
+                    android:layout_marginTop="8dp"
+                    android:paddingHorizontal="4dp" />
 
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="30dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="55dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="85dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_ink" /> <!-- now -->
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="92dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="95dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="93dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="85dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="78dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="68dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="60dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="30dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="22dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="14dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_bar"
-                        android:backgroundTint="@color/ucf_gold_soft" />
-                </LinearLayout>
-
-                <!-- hour labels -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                <!-- reports from other users (hidden when there are none) -->
+                <TextView
+                    android:id="@+id/txt_report_note"
+                    style="@style/Ucf.Caption"
                     android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
+                    android:paddingHorizontal="4dp"
+                    android:visibility="gone" />
 
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:text="7a" />
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="10a" />
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="1p" />
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="4p" />
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="7p" />
-                    <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="end" android:text="9p" />
+                <!-- prediction banner -->
+                <LinearLayout
+                    android:id="@+id/banner_prediction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_box"
+                    android:backgroundTint="@color/ucf_gold_soft"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_pill"
+                        android:contentDescription="Prediction"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_clock" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txt_prediction_title"
+                            style="@style/Ucf.BodyBold"
+                            android:textStyle="normal" />
+
+                        <TextView
+                            android:id="@+id/txt_prediction_detail"
+                            style="@style/Ucf.Caption"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
                 </LinearLayout>
+
+                <!-- busy times chart -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_box"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/Ucf.BodyBold"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="Busy times"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/txt_chart_day"
+                            style="@style/Ucf.Tag"
+                            android:backgroundTint="@color/ucf_grey_soft"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="3dp"
+                            android:text="Tuesdays"
+                            android:textColor="@color/ucf_ink_2"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <!-- bars are added by GarageDetailActivity (one per hour, 7 AM - 9 PM) -->
+                    <LinearLayout
+                        android:id="@+id/chart_bars"
+                        android:layout_width="match_parent"
+                        android:layout_height="100dp"
+                        android:layout_marginTop="16dp"
+                        android:gravity="bottom"
+                        android:orientation="horizontal" />
+
+                    <!-- hour labels -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:text="7a" />
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="10a" />
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="1p" />
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="4p" />
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:text="7p" />
+                        <TextView style="@style/Ucf.Caption" android:layout_width="0dp" android:layout_weight="1" android:gravity="end" android:text="9p" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/txt_busy_summary"
+                        style="@style/Ucf.Caption"
+                        android:layout_marginTop="12dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================================================================ -->
+            <!-- FLOORS SECTION (hidden until the Floors tab is tapped)           -->
+            <!-- ================================================================ -->
+            <LinearLayout
+                android:id="@+id/section_floors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- best bet / busiest banner (color set in code) -->
+                <LinearLayout
+                    android:id="@+id/banner_best_bet"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_box"
+                    android:backgroundTint="@color/ucf_green_soft"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <View
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:background="@drawable/bg_pill"
+                        android:backgroundTint="@color/ucf_green" />
+
+                    <TextView
+                        android:id="@+id/txt_best_bet"
+                        style="@style/Ucf.BodyBold"
+                        android:layout_marginStart="10dp"
+                        android:textStyle="normal" />
+                </LinearLayout>
+
+                <!-- "tap a floor" call-to-action -->
+                <LinearLayout
+                    android:id="@+id/hint_report_floor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_box"
+                    android:backgroundTint="@color/ucf_gold_soft"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_pill"
+                        android:backgroundTint="@color/ucf_ink"
+                        android:contentDescription="Report"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_flag"
+                        android:tint="#FFFFFF" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Ucf.BodyBold"
+                            android:text="Tap a floor to report it"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            style="@style/Ucf.Caption"
+                            android:layout_marginTop="2dp"
+                            android:text="Just parked? Let other Knights know which floors have spots."
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- floor rows are added by GarageDetailActivity (item_floor.xml) -->
+                <LinearLayout
+                    android:id="@+id/list_floors"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_box"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="4dp" />
 
                 <TextView
                     style="@style/Ucf.Caption"
-                    android:layout_marginTop="12dp"
-                    android:text="Usually busiest 10 AM–1 PM · Emptiest after 6 PM" />
+                    android:layout_marginTop="10dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="Floor info comes from driver reports · a floor's status shows once several drivers agree." />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <!-- bottom action bar -->
+    <!-- ===== NOTIFY ME / DIRECTIONS (pinned to the bottom) ===== -->
     <include
         layout="@layout/include_garage_action_bar"
         android:layout_width="match_parent"

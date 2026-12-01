@@ -81,6 +81,11 @@ public final class GarageApi {
     // loads page and reads table
     @SuppressLint("SetJavaScriptEnabled")
     public static void refresh(Activity activity, Callback callback) {
+        if (!ENABLED) {                 // TEST switch: live reader turned off
+            lastFailed = true;
+            if (callback != null) callback.onResult(false);
+            return;
+        }
         if (pending != null) return;   // a refresh is already running
 
         if (webView == null || webView.getContext() != activity) {
@@ -90,9 +95,13 @@ public final class GarageApi {
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
             settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+            // only the numbers are needed: skip downloading the page's pictures (saves memory and CPU)
+            settings.setLoadsImagesAutomatically(false);
+            settings.setBlockNetworkImage(true);
             webView.setWebViewClient(new WebViewClient() {
                 @Override
                 public void onPageFinished(WebView view, String url) {
+                    if (BLANK.equals(url)) return;   // the empty page it sits on between reads
                     Log.d(TAG, "page loaded: " + url);
                     main.postDelayed(GarageApi::readTable, CHECK_EVERY_MS);
                 }
@@ -113,13 +122,17 @@ public final class GarageApi {
             ViewGroup root = activity.findViewById(android.R.id.content);
             webView.setAlpha(0f);
             webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // no forms to fill on this page; skipping autofill avoids a slow system check that froze the screen
+            webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             webView.setFocusable(false);
             webView.setOnTouchListener((v, e) -> true);
-            root.addView(webView, 0, new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // small, phone-width page (a full-screen hidden page used too much memory and froze the app)
+            int width = Math.round(360 * activity.getResources().getDisplayMetrics().density);
+            root.addView(webView, 0, new ViewGroup.LayoutParams(width, width));
         }
         pending = callback;
         startedAt = System.currentTimeMillis();
+        webView.setVisibility(View.VISIBLE);   // (still transparent) - only while reading
         webView.loadUrl(URL);
     }
 
@@ -191,8 +204,26 @@ public final class GarageApi {
         });
     }
 
+    /**
+     * TEST SWITCH: set to false to turn the live UCF reader off completely (garages show
+     * "Unavailable"). Used to check whether the reader is what slows the app down.
+     * Keep it true for the real app.
+     */
+    public static final boolean ENABLED = true;
+
+    // empty page loaded between reads so UCF's page isn't left running behind the map
+    private static final String BLANK = "about:blank";
+
     private static void finish(boolean success) {
         lastFailed = !success;
+        // done reading: close UCF's page and hide the reader until the next refresh.
+        // Left open, the page's scripts/animations made the map screen redraw nonstop -> "isn't responding"
+        main.removeCallbacksAndMessages(null);
+        if (webView != null) {
+            webView.stopLoading();
+            webView.loadUrl(BLANK);
+            webView.setVisibility(View.GONE);
+        }
         Callback cb = pending;
         pending = null;
         if (cb != null) cb.onResult(success);

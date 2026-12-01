@@ -83,10 +83,13 @@ public final class ReportStore {
     }
 
     public static void clearAll(Context c) {
+        clearCache();
         db(c).delete(UserDbHelper.REPORTS, null, null);
     }
 
+    /** Saves a report in the reports table, replacing this user's earlier one for the same garage + floor. */
     private static void add(Context c, Report r) {
+        clearCache();   // a new report changes the summaries
         SQLiteDatabase db = db(c);
         db.beginTransaction();
         try {
@@ -114,7 +117,30 @@ public final class ReportStore {
         return summary(c, garage, 0);
     }
 
+    // Summaries are remembered for a short time so redrawing the list doesn't hit the
+    // database hundreds of times (that froze the screen). Cleared whenever a report is saved.
+    private static final long CACHE_MS = 30_000;
+    private static final Map<String, Summary> summaryCache = new HashMap<>();
+    private static final Map<String, Long> summaryCacheTime = new HashMap<>();
+
     public static Summary summary(Context c, String garage, int floor) {
+        String key = garage + "#" + floor;
+        Long cachedAt = summaryCacheTime.get(key);
+        if (cachedAt != null && System.currentTimeMillis() - cachedAt < CACHE_MS) {
+            return summaryCache.get(key);
+        }
+        Summary fresh = computeSummary(c, garage, floor);
+        summaryCache.put(key, fresh);
+        summaryCacheTime.put(key, System.currentTimeMillis());
+        return fresh;
+    }
+
+    private static void clearCache() {
+        summaryCache.clear();
+        summaryCacheTime.clear();
+    }
+
+    private static Summary computeSummary(Context c, String garage, int floor) {
         long now = System.currentTimeMillis();
 
         Map<String, Report> byUser = new HashMap<>();
@@ -160,6 +186,7 @@ public final class ReportStore {
                 DateUtils.FORMAT_ABBREV_RELATIVE).toString();
     }
 
+    /** Recent reports for one garage + floor from the reports table (read only - this runs often). */
     private static List<Report> load(Context c, String garage, int floor) {
         List<Report> out = new ArrayList<>();
         long now = System.currentTimeMillis();
@@ -185,7 +212,7 @@ public final class ReportStore {
         return UserRepository.get(c).dbHelper().getWritableDatabase();
     }
 
-
+    /** Who is reporting: the signed-in account ("user-12"), or a random guest ID if nobody is signed in. */
     public static String myUserId(Context c) {
         User user = UserRepository.get(c).currentUser();
         if (user != null) return "user-" + user.id;

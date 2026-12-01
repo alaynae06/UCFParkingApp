@@ -215,16 +215,29 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         txtLastUpdated.setText(text);
     }
 
+    /**
+     * The yellow banner above the garage list. Picks the most useful message for right now:
+     *  0. the user's followed garages ("Notify me") first - if one is reported closed/full,
+     *     is full, will be full soon, or usually fills up in the next hour, say so and suggest
+     *     another garage the user can park in
+     *  1. a garage filling fast enough to be full within the hour (rate from saved history)
+     *  2. a garage that usually gets nearly full in the next hour (past same weekdays)
+     *  3. a garage that's full right now
+     *  4. followed garages are all fine -> say so; otherwise "plenty of space"
+     * Steps 1-4 only use garages the selected permit chip allows.
+     * Hidden while searching or when the live numbers aren't available.
+     */
     private void updatePredictionBanner(boolean searching) {
         if (searching || !GarageApi.isFresh()) {
             bannerPrediction.setVisibility(View.GONE);
             return;
         }
 
+        // garages with live numbers that the current permit filter allows
         List<ParkingSpot> garages = new ArrayList<>();
         for (ParkingSpot s : allSpots) {
             if (s.isGarage() && s.live && GarageStatus.isTracked(s) && s.allows(selectedPermit)
-                    && !GarageStatus.reportedUnusable(this, s)) garages.add(s);
+                    && !GarageStatus.reportedUnusable(this, s)) garages.add(s);   // skip ones drivers say are full/closed
         }
         if (garages.isEmpty()) {
             bannerPrediction.setVisibility(View.GONE);
@@ -240,16 +253,18 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         TextView detail = findViewById(R.id.txt_prediction_detail);
         String tryAlt = "Try " + leastFull.name + " · " + leastFull.percentFull + "% full";
 
+        // 0. the user's followed garages come first
         if (showFollowedGarageWarning(title, detail)) {
             bannerPrediction.setVisibility(View.VISIBLE);
             return;
         }
 
+        // 1. filling fast right now
         ParkingSpot soonest = null;
         double soonestMinutes = Double.MAX_VALUE;
         for (ParkingSpot s : garages) {
             if (s.percentFull >= 95) continue;
-            double rate = HistoryStore.fillRatePerMinute(this, s.code);
+            double rate = HistoryStore.fillRatePerMinute(this, s.code);   // % per minute
             if (rate <= 0) continue;
             double minutes = (100 - s.percentFull) / rate;
             if (minutes <= 60 && minutes < soonestMinutes) {
@@ -265,6 +280,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             return;
         }
 
+        // 2. usually gets busy in the next hour (from past same weekdays, else all days)
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         int nextIndex = hour + 1 - HistoryStore.FIRST_HOUR;
         if (nextIndex >= 0 && nextIndex < HistoryStore.HOURS) {
@@ -272,7 +288,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             double busiestPct = 0;
             boolean sameWeekday = false;
             for (ParkingSpot s : garages) {
-                if (s.percentFull >= 95) continue;
+                if (s.percentFull >= 95) continue;   // already full - handled below
                 HistoryStore.BusyTimes h = HistoryStore.busyTimes(this, s.code);
                 double pct = h.hasData() ? h.percent[nextIndex] : -1;
                 if (pct >= 90 && pct > busiestPct && pct > s.percentFull) {
@@ -291,6 +307,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             }
         }
 
+        // 3. something is already full
         for (ParkingSpot s : garages) {
             if (s.percentFull >= 95) {
                 title.setText(s.name + " is full right now");
@@ -300,9 +317,10 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             }
         }
 
+        // 4. all good - mention followed garages if there are any
         List<ParkingSpot> mine = new ArrayList<>();
         for (ParkingSpot s : followedGarages()) {
-            if (GarageStatus.isTracked(s) && s.live) mine.add(s);
+            if (GarageStatus.isTracked(s) && s.live) mine.add(s);   // only garages with a real %
         }
         if (!mine.isEmpty()) {
             StringBuilder sb = new StringBuilder();
@@ -322,6 +340,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         bannerPrediction.setVisibility(View.VISIBLE);
     }
 
+    /** Followed garages with live numbers, least full first. */
     private List<ParkingSpot> followedGarages() {
         List<ParkingSpot> out = new ArrayList<>();
         for (ParkingSpot s : allSpots) {
@@ -331,10 +350,14 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         return out;
     }
 
+    /**
+     * Step 0: checks each followed garage, most urgent problem first. Returns true if it set the banner.
+     */
     private boolean showFollowedGarageWarning(TextView title, TextView detail) {
         List<ParkingSpot> mine = followedGarages();
         if (mine.isEmpty()) return false;
 
+        // a) drivers confirmed it's full / closed / blocked
         for (ParkingSpot s : mine) {
             if (GarageStatus.reportedUnusable(this, s)) {
                 ReportStore.Type t = ReportStore.summary(this, s.code).confirmed;
@@ -343,10 +366,11 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                 return true;
             }
         }
-
+        // the rest need UCF's live count
         List<ParkingSpot> counted = new ArrayList<>();
         for (ParkingSpot s : mine) if (GarageStatus.isTracked(s) && s.live) counted.add(s);
 
+        // b) full right now
         for (ParkingSpot s : counted) {
             if (s.percentFull >= 95) {
                 title.setText("Your " + s.name + " is full right now");
@@ -354,7 +378,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                 return true;
             }
         }
-
+        // c) will be full within the hour at the rate it's filling
         for (ParkingSpot s : counted) {
             double rate = HistoryStore.fillRatePerMinute(this, s.code);
             if (rate <= 0) continue;
@@ -366,7 +390,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                 return true;
             }
         }
-
+        // d) history says it usually fills up in the next hour
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         int next = hour + 1 - HistoryStore.FIRST_HOUR;
         if (next >= 0 && next < HistoryStore.HOURS) {
@@ -384,6 +408,11 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         return false;
     }
 
+    /**
+     * "Try Garage A · 30% full" - a garage the user can park in instead of `busy`.
+     * Prefers another followed garage under 80%, otherwise the least full usable garage
+     * that takes the user's permit (or, with no permit chosen, one of `busy`'s permits).
+     */
     private String alternativeText(ParkingSpot busy) {
         Permit mine = userPermit();
         ParkingSpot bestFollowed = null, best = null;
@@ -405,6 +434,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         return "Try " + pick.name + " · " + pick.percentFull + "% full";
     }
 
+    /** 13 -> "1 PM" */
     private static String hourText(int hour) {
         int h12 = hour % 12 == 0 ? 12 : hour % 12;
         return h12 + (hour < 12 || hour == 24 ? " AM" : " PM");
@@ -469,10 +499,17 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         }
     }
 
+    // pin images already drawn, reused instead of redrawing them on every update
+    private final Map<String, BitmapDescriptor> pinCache = new HashMap<>();
+
     private BitmapDescriptor pinIcon(ParkingSpot spot) {
         boolean garage = spot.isGarage();
         int size = Math.round(dp(garage ? 30 : 22));
         int fill = garage ? GarageStatus.of(this, spot).strong : permitColor(spot.permits.iterator().next());
+
+        String key = spot.badge() + "|" + fill + "|" + size;
+        BitmapDescriptor cached = pinCache.get(key);
+        if (cached != null) return cached;
 
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -491,7 +528,9 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         float textY = r - (paint.descent() + paint.ascent()) / 2f;
         canvas.drawText(spot.badge(), r, textY, paint);
 
-        return BitmapDescriptorFactory.fromBitmap(bitmap);
+        BitmapDescriptor icon = BitmapDescriptorFactory.fromBitmap(bitmap);
+        pinCache.put(key, icon);
+        return icon;
     }
 
     private void showAllGarages(boolean animate) {
@@ -1122,6 +1161,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         findViewById(R.id.btn_locate).setOnClickListener(v -> onLocateClicked());
     }
 
+    /** The signed-in user's permit as a map filter (null = All permits / not chosen). */
     private Permit userPermit() {
         User user = UserRepository.get(this).currentUser();
         if (user == null || user.permit == null) return null;
@@ -1133,6 +1173,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         }
     }
 
+    /** Initials in the search bar circle ("Alayna Edwards" -> "AE"); person icon if no name yet. */
     private void showUserAvatar() {
         TextView initials = findViewById(R.id.txt_avatar_initials);
         View icon = findViewById(R.id.img_avatar_icon);
@@ -1152,6 +1193,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         return sb.toString();
     }
 
+    /** Profile popup: name, email, permit, with Change permit and Log out. */
     private void openProfile() {
         UserRepository users = UserRepository.get(this);
         User user = users.currentUser();
@@ -1184,12 +1226,12 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         }
     }
 
+    /** Back to login with nothing left behind it (so Back can't return to the map). */
     private void goToLogin() {
         Intent i = new Intent(this, LoginActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(i);
         finish();
-        startActivity(new Intent(this, ProfileActivity.class));
     }
 
     private void setUpBottomNav() {

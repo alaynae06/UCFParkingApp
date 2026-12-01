@@ -1,11 +1,11 @@
 package com.example.myapplication;
 
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.text.format.DateUtils;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -63,7 +63,6 @@ public final class ReportStore {
     }
 
     private static final String PREFS = "garage_reports_v2";
-    private static final String KEY_REPORTS = "reports";
     private static final String KEY_USER = "my_user_id";
 
     private ReportStore() { }
@@ -84,29 +83,68 @@ public final class ReportStore {
     }
 
     public static void clearAll(Context c) {
-        prefs(c).edit().remove(KEY_REPORTS).apply();
+        clearCache();
+        db(c).delete(UserDbHelper.REPORTS, null, null);
     }
 
+    /** Saves a report in the reports table, replacing this user's earlier one for the same garage + floor. */
     private static void add(Context c, Report r) {
-        List<Report> all = load(c);
-        // one report per user per garage + floor
-        for (int i = all.size() - 1; i >= 0; i--) {
-            Report old = all.get(i);
-            if (old.garage.equals(r.garage) && old.floor == r.floor && old.user.equals(r.user)) all.remove(i);
+        clearCache();   // a new report changes the summaries
+        SQLiteDatabase db = db(c);
+        db.beginTransaction();
+        try {
+            // tidy up: drop reports older than KEEP_MS
+            db.delete(UserDbHelper.REPORTS, UserDbHelper.R_TIME + " < ?",
+                    new String[]{String.valueOf(System.currentTimeMillis() - KEEP_MS)});
+            db.delete(UserDbHelper.REPORTS,
+                    UserDbHelper.R_GARAGE + " = ? AND " + UserDbHelper.R_FLOOR + " = ? AND "
+                            + UserDbHelper.R_USER + " = ?",
+                    new String[]{r.garage, String.valueOf(r.floor), r.user});
+            ContentValues v = new ContentValues();
+            v.put(UserDbHelper.R_GARAGE, r.garage);
+            v.put(UserDbHelper.R_FLOOR, r.floor);
+            v.put(UserDbHelper.R_TYPE, r.type.name());
+            v.put(UserDbHelper.R_USER, r.user);
+            v.put(UserDbHelper.R_TIME, r.time);
+            db.insert(UserDbHelper.REPORTS, null, v);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
         }
-        all.add(r);
-        store(c, all);
     }
 
     public static Summary summary(Context c, String garage) {
         return summary(c, garage, 0);
     }
 
+    // Summaries are remembered for a short time so redrawing the list doesn't hit the
+    // database hundreds of times (that froze the screen). Cleared whenever a report is saved.
+    private static final long CACHE_MS = 30_000;
+    private static final Map<String, Summary> summaryCache = new HashMap<>();
+    private static final Map<String, Long> summaryCacheTime = new HashMap<>();
+
     public static Summary summary(Context c, String garage, int floor) {
+        String key = garage + "#" + floor;
+        Long cachedAt = summaryCacheTime.get(key);
+        if (cachedAt != null && System.currentTimeMillis() - cachedAt < CACHE_MS) {
+            return summaryCache.get(key);
+        }
+        Summary fresh = computeSummary(c, garage, floor);
+        summaryCache.put(key, fresh);
+        summaryCacheTime.put(key, System.currentTimeMillis());
+        return fresh;
+    }
+
+    private static void clearCache() {
+        summaryCache.clear();
+        summaryCacheTime.clear();
+    }
+
+    private static Summary computeSummary(Context c, String garage, int floor) {
         long now = System.currentTimeMillis();
 
         Map<String, Report> byUser = new HashMap<>();
-        for (Report r : load(c)) {
+        for (Report r : load(c, garage, floor)) {
             if (!r.garage.equals(garage) || r.floor != floor || now - r.time > WINDOW_MS) continue;
             Report prev = byUser.get(r.user);
             if (prev == null || r.time > prev.time) byUser.put(r.user, r);
@@ -148,39 +186,37 @@ public final class ReportStore {
                 DateUtils.FORMAT_ABBREV_RELATIVE).toString();
     }
 
-    private static List<Report> load(Context c) {
+    /** Recent reports for one garage + floor from the reports table (read only - this runs often). */
+    private static List<Report> load(Context c, String garage, int floor) {
         List<Report> out = new ArrayList<>();
         long now = System.currentTimeMillis();
-        try {
-            JSONArray arr = new JSONArray(prefs(c).getString(KEY_REPORTS, "[]"));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                long time = o.getLong("time");
-                if (now - time > KEEP_MS) continue;   // too old
-                out.add(new Report(o.getString("garage"), o.optInt("floor", 0),
-                        Type.valueOf(o.getString("type")), o.getString("user"), time));
+        SQLiteDatabase db = db(c);
+
+        try (Cursor cur = db.query(UserDbHelper.REPORTS,
+                new String[]{UserDbHelper.R_TYPE, UserDbHelper.R_USER, UserDbHelper.R_TIME},
+                UserDbHelper.R_GARAGE + " = ? AND " + UserDbHelper.R_FLOOR + " = ? AND "
+                        + UserDbHelper.R_TIME + " >= ?",
+                new String[]{garage, String.valueOf(floor), String.valueOf(now - WINDOW_MS)},
+                null, null, null)) {
+            while (cur.moveToNext()) {
+                try {
+                    out.add(new Report(garage, floor, Type.valueOf(cur.getString(0)),
+                            cur.getString(1), cur.getLong(2)));
+                } catch (IllegalArgumentException ignored) { }   // unknown type name
             }
-        } catch (Exception e) { }
+        }
         return out;
     }
 
-    private static void store(Context c, List<Report> reports) {
-        JSONArray arr = new JSONArray();
-        try {
-            for (Report r : reports) {
-                JSONObject o = new JSONObject();
-                o.put("garage", r.garage);
-                o.put("floor", r.floor);
-                o.put("type", r.type.name());
-                o.put("user", r.user);
-                o.put("time", r.time);
-                arr.put(o);
-            }
-        } catch (Exception ignored) { }
-        prefs(c).edit().putString(KEY_REPORTS, arr.toString()).apply();
+    private static SQLiteDatabase db(Context c) {
+        return UserRepository.get(c).dbHelper().getWritableDatabase();
     }
 
+    /** Who is reporting: the signed-in account ("user-12"), or a random guest ID if nobody is signed in. */
     public static String myUserId(Context c) {
+        User user = UserRepository.get(c).currentUser();
+        if (user != null) return "user-" + user.id;
+
         SharedPreferences p = prefs(c);
         String id = p.getString(KEY_USER, null);
         if (id == null) {

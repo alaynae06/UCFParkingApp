@@ -6,18 +6,6 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
-/**
- * Local store of user logins (SQLite) plus the "who is signed in" session.
- *
- * Usage:
- *   UserRepository users = UserRepository.get(context);
- *   RegisterResult r = users.register(email, password);
- *   User u = users.login(email, password);   // null when email/password is wrong
- *   users.currentUser();                      // null when signed out
- *
- * register() and login() run PBKDF2 (~100-300 ms), so call them from a background thread,
- * not from a click handler on the UI thread.
- */
 public final class UserRepository {
 
     public enum RegisterResult { OK, INVALID_EMAIL, WEAK_PASSWORD, EMAIL_TAKEN }
@@ -49,7 +37,6 @@ public final class UserRepository {
         return instance;
     }
 
-    /** Creates an account. Does not sign the user in. */
     public synchronized RegisterResult register(String email, String password) {
         if (!AuthValidator.isValidUcfEmail(email)) return RegisterResult.INVALID_EMAIL;
         if (!AuthValidator.isStrongEnoughPassword(password)) return RegisterResult.WEAK_PASSWORD;
@@ -73,10 +60,6 @@ public final class UserRepository {
         return id == -1 ? RegisterResult.EMAIL_TAKEN : RegisterResult.OK;
     }
 
-    /**
-     * Checks the credentials and, if they match, signs the user in.
-     * Returns null for both "no such email" and "wrong password" so callers can't tell which.
-     */
     public synchronized User login(String email, String password) {
         if (email == null || password == null) return null;
         SQLiteDatabase db = helper.getWritableDatabase();
@@ -86,7 +69,6 @@ public final class UserRepository {
                 UserDbHelper.COL_EMAIL + " = ?", new String[]{AuthValidator.normalizeEmail(email)},
                 null, null, null)) {
             if (!c.moveToFirst()) {
-                // Burn comparable time so a missing account isn't noticeably faster than a wrong password.
                 PasswordHasher.hash(password, PasswordHasher.newSalt(), PasswordHasher.DEFAULT_ITERATIONS);
                 return null;
             }
@@ -102,11 +84,13 @@ public final class UserRepository {
         }
     }
 
+    UserDbHelper dbHelper() {
+        return helper;
+    }
+
     public void logout() {
         session.edit().remove(KEY_CURRENT_USER_ID).apply();
     }
-
-    /** The signed-in user, or null if signed out (or the account was deleted). */
     public synchronized User currentUser() {
         long id = session.getLong(KEY_CURRENT_USER_ID, -1);
         if (id == -1) return null;
@@ -114,7 +98,6 @@ public final class UserRepository {
         if (u == null) logout();
         return u;
     }
-
     public synchronized User getById(long id) {
         try (Cursor c = helper.getReadableDatabase().query(UserDbHelper.TABLE, USER_COLUMNS,
                 UserDbHelper.COL_ID + " = ?", new String[]{String.valueOf(id)}, null, null, null)) {
@@ -122,18 +105,15 @@ public final class UserRepository {
         }
     }
 
-    /** Onboarding step 1. Pass null to clear. */
     public synchronized void setPreferredName(long userId, String name) {
         String trimmed = name == null ? null : name.trim();
         update(userId, UserDbHelper.COL_NAME, trimmed == null || trimmed.isEmpty() ? null : trimmed);
     }
 
-    /** Onboarding step 2. Pass null to clear. */
     public synchronized void setPermit(long userId, User.Permit permit) {
         update(userId, UserDbHelper.COL_PERMIT, permit == null ? null : permit.name());
     }
 
-    /** Deletes the account and signs out if it was the current one. */
     public synchronized void deleteAccount(long userId) {
         helper.getWritableDatabase().delete(UserDbHelper.TABLE,
                 UserDbHelper.COL_ID + " = ?", new String[]{String.valueOf(userId)});

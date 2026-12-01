@@ -920,8 +920,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     }
 
     private void openProfile() {
-        // TODO: start ProfileActivity once it exists
-        comingSoon("Profile");
+        startActivity(new Intent(this, ProfileActivity.class));
     }
 
     private void setUpBottomNav() {

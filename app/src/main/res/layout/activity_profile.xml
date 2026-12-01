@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Screen: Profile. Shows the signed-in user's saved info (from Salma's UserRepository),
+     lets them change their name and permit, and log out or delete the account.
+     The ScrollView makes it fit in landscape; the tab bar stays pinned to the bottom. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ucf_bg">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="110dp">
+
+            <!-- Header -->
+            <TextView
+                style="@style/Ucf.Title"
+                android:text="Profile"
+                android:textSize="30sp" />
+
+            <TextView
+                style="@style/Ucf.Caption"
+                android:text="Your account and parking preferences" />
+
+            <!-- Account card: initials, name, email, member since -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_box"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/txt_initials"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="@drawable/bg_pill"
+                    android:backgroundTint="@color/ucf_gold"
+                    android:gravity="center"
+                    android:text="KN"
+                    android:textColor="@color/ucf_ink"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/txt_display_name"
+                        style="@style/Ucf.Title"
+                        android:text="Knight"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:id="@+id/txt_email"
+                        style="@style/Ucf.Subtitle"
+                        android:text="kn123456@ucf.edu" />
+
+                    <TextView
+                        android:id="@+id/txt_member_since"
+                        style="@style/Ucf.Caption"
+                        android:layout_marginTop="2dp"
+                        android:text="Member since Nov 2026"
+                        android:textColor="@color/ucf_ink_3" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ===== Preferences ===== -->
+            <TextView
+                style="@style/Ucf.Label"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="8dp"
+                android:text="Preferences"
+                android:textSize="10sp" />
+
+            <!-- Preferred name row (tap to edit) -->
+            <LinearLayout
+                android:id="@+id/row_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_box"
+                android:gravity="center_vertical"
+                android:minHeight="60dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Ucf.Caption"
+                        android:text="Preferred name" />
+
+                    <TextView
+                        android:id="@+id/txt_name_value"
+                        style="@style/Ucf.BodyBold"
+                        android:text="Not set" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Ucf.BodyBold"
+                    android:text="Edit"
+                    android:textColor="@color/ucf_ink_2"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Permit row (tap to change) -->
+            <LinearLayout
+                android:id="@+id/row_permit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_box"
+                android:gravity="center_vertical"
+                android:minHeight="60dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <!-- Colored "P" square, recolored in Java to match the permit -->
+                <TextView
+                    android:id="@+id/icon_permit"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_box"
+                    android:backgroundTint="@color/ucf_grey"
+                    android:gravity="center"
+                    android:text="P"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Ucf.Caption"
+                        android:text="Parking permit" />
+
+                    <TextView
+                        android:id="@+id/txt_permit_value"
+                        style="@style/Ucf.BodyBold"
+                        android:text="Not set" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Ucf.BodyBold"
+                    android:text="Change"
+                    android:textColor="@color/ucf_ink_2"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- ===== Account ===== -->
+            <TextView
+                style="@style/Ucf.Label"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="8dp"
+                android:text="Account"
+                android:textSize="10sp" />
+
+            <!-- Last sign-in: shows the data is saved between app launches -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_box"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <TextView
+                    style="@style/Ucf.BodyBold"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="Last sign-in"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/txt_last_login"
+                    style="@style/Ucf.Caption"
+                    android:text="Today" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btn_logout"
+                style="@style/Ucf.Button"
+                android:layout_marginTop="24dp"
+                android:text="Log out" />
+
+            <TextView
+                android:id="@+id/btn_delete_account"
+                style="@style/Ucf.Caption"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="14dp"
+                android:padding="8dp"
+                android:text="Delete account"
+                android:textColor="@color/ucf_red"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Bottom tab bar (Profile selected) -->
+    <include
+        layout="@layout/include_bottom_nav_profile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+</FrameLayout>

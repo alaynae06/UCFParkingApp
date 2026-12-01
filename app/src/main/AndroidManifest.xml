@@ -19,13 +19,24 @@
             android:windowSoftInputMode="adjustResize">
         </activity>
         <activity
-            android:name=".MapHomeActivity"
-            android:exported="true">
+            android:name=".LoginActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".OnboardingNameActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".OnboardingPermitActivity"
+            android:exported="false" />
+        <activity
+            android:name=".MapHomeActivity"
+            android:exported="false" />
 
         <activity
             android:name=".GarageDetailActivity"

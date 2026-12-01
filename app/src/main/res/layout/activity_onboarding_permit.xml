@@ -70,6 +70,7 @@
             android:layout_weight="1"
             android:text="Commuter" />
         <TextView
+            android:id="@+id/check_commuter"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:background="@drawable/bg_pill"
@@ -105,10 +106,15 @@
             android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:text="Resident" />
-        <View
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/bg_pill_outline" />
+        <TextView
+            android:id="@+id/check_resident"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_pill_outline"
+            android:gravity="center"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
@@ -135,10 +141,15 @@
             android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:text="Faculty &amp; Staff" />
-        <View
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/bg_pill_outline" />
+        <TextView
+            android:id="@+id/check_faculty"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_pill_outline"
+            android:gravity="center"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
@@ -165,10 +176,15 @@
             android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:text="No permit yet" />
-        <View
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/bg_pill_outline" />
+        <TextView
+            android:id="@+id/check_none"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_pill_outline"
+            android:gravity="center"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <Space

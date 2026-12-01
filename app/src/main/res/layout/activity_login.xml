@@ -1,49 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/ucf_bg"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:fillViewport="true">
 
-    <TextView
-        style="@style/Ucf.Title"
-        android:layout_marginTop="40dp"
-        android:text="Sign in to your account" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
 
-    <TextView
-        style="@style/Ucf.Subtitle"
-        android:layout_marginTop="8dp"
-        android:text="Use your UCF email credentials to access your parking profile." />
+        <TextView
+            android:id="@+id/tv_title"
+            style="@style/Ucf.Title"
+            android:layout_marginTop="40dp"
+            android:text="Sign in to your account" />
 
-    <TextView
-        style="@style/Ucf.Label"
-        android:layout_marginTop="32dp"
-        android:text="UCF Email" />
+        <TextView
+            android:id="@+id/tv_subtitle"
+            style="@style/Ucf.Subtitle"
+            android:layout_marginTop="8dp"
+            android:text="Use your UCF email credentials to access your parking profile." />
 
-    <EditText
-        android:id="@+id/input_email"
-        style="@style/Ucf.Input"
-        android:layout_marginTop="8dp"
-        android:hint="xx123456@ucf.edu"
-        android:inputType="textEmailAddress" />
+        <TextView
+            style="@style/Ucf.Label"
+            android:layout_marginTop="32dp"
+            android:text="UCF Email" />
 
-    <TextView
-        style="@style/Ucf.Label"
-        android:layout_marginTop="20dp"
-        android:text="Password" />
+        <EditText
+            android:id="@+id/input_email"
+            style="@style/Ucf.Input"
+            android:layout_marginTop="8dp"
+            android:hint="xx123456@ucf.edu"
+            android:importantForAutofill="yes"
+            android:inputType="textEmailAddress"
+            android:maxLines="1" />
 
-    <EditText
-        android:id="@+id/input_password"
-        style="@style/Ucf.Input"
-        android:layout_marginTop="8dp"
-        android:hint="••••••••••"
-        android:inputType="textPassword" />
+        <TextView
+            style="@style/Ucf.Label"
+            android:layout_marginTop="20dp"
+            android:text="Password" />
 
-    <TextView
-        android:id="@+id/btn_sign_in"
-        style="@style/Ucf.Button"
-        android:layout_marginTop="56dp"
-        android:text="Sign In" />
-</LinearLayout>
+        <EditText
+            android:id="@+id/input_password"
+            style="@style/Ucf.Input"
+            android:layout_marginTop="8dp"
+            android:hint="••••••••••"
+            android:importantForAutofill="yes"
+            android:inputType="textPassword"
+            android:maxLines="1" />
+
+        <!-- only shown in "Create account" mode -->
+        <TextView
+            android:id="@+id/label_confirm"
+            style="@style/Ucf.Label"
+            android:layout_marginTop="20dp"
+            android:text="Confirm password"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/input_confirm"
+            style="@style/Ucf.Input"
+            android:layout_marginTop="8dp"
+            android:hint="••••••••••"
+            android:inputType="textPassword"
+            android:maxLines="1"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tv_error"
+            style="@style/Ucf.Caption"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/ucf_red"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btn_sign_in"
+            style="@style/Ucf.Button"
+            android:layout_marginTop="32dp"
+            android:text="Sign In" />
+
+        <TextView
+            android:id="@+id/btn_toggle_mode"
+            style="@style/Ucf.BodyBold"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="20dp"
+            android:padding="8dp"
+            android:text="New here? Create an account" />
+    </LinearLayout>
+</ScrollView>

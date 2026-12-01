@@ -1189,6 +1189,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(i);
         finish();
+        startActivity(new Intent(this, ProfileActivity.class));
     }
 
     private void setUpBottomNav() {

@@ -1,9 +1,7 @@
 package com.example.myapplication;
 
-/** A row of the local users table. Never carries the password or its hash. */
 public final class User {
 
-    /** Matches the choices on the permit onboarding screen. */
     public enum Permit {
         COMMUTER, RESIDENT, FACULTY, NONE;
 

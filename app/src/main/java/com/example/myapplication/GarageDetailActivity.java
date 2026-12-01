@@ -138,7 +138,12 @@ public class GarageDetailActivity extends AppCompatActivity {
         ring.setProgressCompat(st.level, false);
         ((TextView) findViewById(R.id.txt_ring_percent)).setText(st.bigText);
         // under the ring: "full" for counted garages, "per drivers" / "unconfirmed" for the others
-        ((TextView) findViewById(R.id.txt_ring_caption)).setText(st.hasCount ? "full" : st.smallText);
+        // "39%" -> "full" underneath; a reported status ("Full", "Open"...) -> "per drivers" etc.
+        String caption;
+        if (GarageStatus.hasConfirmedReport(this, garage)) caption = "per drivers";
+        else if (st.hasCount) caption = "full";
+        else caption = st.smallText;   // "unconfirmed", "No reports", "no live data", ...
+        ((TextView) findViewById(R.id.txt_ring_caption)).setText(caption);
     }
 
     private void setUpTabs() {
@@ -205,7 +210,8 @@ public class GarageDetailActivity extends AppCompatActivity {
         ParkingSpot alt = leastFullAlternative();
         String tryAlt = alt != null ? "Try " + alt.name + " (" + alt.percentFull + "% full)" : "";
 
-        if (!GarageStatus.isTracked(garage)) {
+        // no UCF count, or enough drivers agree on something -> banner explains the reports
+        if (!GarageStatus.isTracked(garage) || GarageStatus.hasConfirmedReport(this, garage)) {
             showReportPrediction(title, detail, tryAlt);
             return;
         }
@@ -217,17 +223,64 @@ public class GarageDetailActivity extends AppCompatActivity {
         }
 
         int p = garage.percentFull;
+        HistoryStore.BusyTimes h = HistoryStore.busyTimes(this, garage.code);
+        String onDay = h.sameWeekday ? " on " + todayName() + "s" : "";
+
+        // busiest / emptiest hours from this garage's saved history
+        int peak = -1, low = -1;
+        for (int i = 0; i < HistoryStore.HOURS; i++) {
+            if (h.percent[i] < 0) continue;
+            if (peak < 0 || h.percent[i] > h.percent[peak]) peak = i;
+            if (low < 0 || h.percent[i] < h.percent[low]) low = i;
+        }
+        String history = peak < 0 ? null
+                : "Usually busiest around " + hourLabel(peak) + " (~" + Math.round(h.percent[peak]) + "% full)"
+                    + (low >= 0 && low != peak ? " · emptiest around " + hourLabel(low) : "");
+
+        // 1. full now
         if (p >= 95) {
             title.setText("Full right now");
-            detail.setText(tryAlt.isEmpty() ? "Check back later" : tryAlt);
-        } else if (p >= 80) {
-            int minutes = Math.max(5, (100 - p) * 2);   // rough sample estimate
-            title.setText("Likely full in ~" + minutes + " min");
-            detail.setText(tryAlt.isEmpty() ? "Filling fast" : "Filling fast · " + tryAlt);
-        } else {
-            title.setText("Plenty of space right now");
-            detail.setText(String.format(Locale.US, "About %,d spaces open", garage.spacesLeft()));
+            detail.setText(!tryAlt.isEmpty() ? tryAlt : history != null ? history : "Check back later");
+            return;
         }
+
+        // 2. filling fast, from how quickly it filled over the last ~40 min
+        double rate = HistoryStore.fillRatePerMinute(this, garage.code);
+        if (rate > 0) {
+            int minutes = (int) Math.max(5, Math.round((100 - p) / rate / 5.0) * 5);   // nearest 5 min
+            if (minutes <= 120) {
+                title.setText("Likely full in ~" + minutes + " min");
+                detail.setText(!tryAlt.isEmpty() ? tryAlt : history != null ? history : p + "% full and filling");
+                return;
+            }
+        }
+
+        // 3. history says it fills up within the next hour
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        int next = hour + 1 - HistoryStore.FIRST_HOUR;
+        if (next >= 0 && next < HistoryStore.HOURS && h.percent[next] >= 90 && h.percent[next] > p) {
+            title.setText("Usually fills up by " + hourLabel(next) + onDay);
+            detail.setText(!tryAlt.isEmpty() ? "Now " + p + "% full · " + tryAlt : "Now " + p + "% full");
+            return;
+        }
+
+        // 4. normal: the garage's busy pattern
+        if (history != null) {
+            title.setText("Busiest around " + hourLabel(peak) + onDay);
+            detail.setText("Now " + p + "% full"
+                    + (low >= 0 && low != peak ? " · emptiest around " + hourLabel(low) : "")
+                    + " · from " + h.days + (h.days == 1 ? " day" : " days") + " of records");
+            return;
+        }
+
+        // 5. no history yet
+        title.setText(p >= 80 ? "Filling fast" : "Plenty of space right now");
+        detail.setText(String.format(Locale.US, "About %,d spaces open", garage.spacesLeft())
+                + " · busy times appear as live data is saved");
+    }
+
+    private String todayName() {
+        return Calendar.getInstance().getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US);
     }
 
     // banner for garages with no live count
@@ -255,21 +308,60 @@ public class GarageDetailActivity extends AppCompatActivity {
         ParkingSpot best = null;
         for (ParkingSpot s : allSpots) {
             if (!s.isGarage() || s == garage || s.code.equals(garage.code)) continue;
+            // suggest garages the user's own permit works in (or, if no permit chosen, this garage's permits)
             boolean samePermit = false;
-            for (Permit p : garage.permits) if (s.permits.contains(p)) samePermit = true;
-            if (!GarageStatus.isTracked(s)) continue;
-            if (!samePermit || (GarageStatus.isTracked(garage) && s.percentFull >= garage.percentFull)) continue;
+            Permit mine = userPermit();
+            if (mine != null) {
+                samePermit = s.permits.contains(mine);
+            } else {
+                for (Permit p : garage.permits) if (s.permits.contains(p)) samePermit = true;
+            }
+            if (!GarageStatus.isTracked(s) || GarageStatus.reportedUnusable(this, s)) continue;
+            boolean thisOneUsable = GarageStatus.isTracked(garage) && !GarageStatus.reportedUnusable(this, garage);
+            if (!samePermit || (thisOneUsable && s.percentFull >= garage.percentFull)) continue;
             if (best == null || s.percentFull < best.percentFull) best = s;
         }
         return best;
     }
 
+    /** The signed-in user's permit from onboarding (null if not chosen / no permit). */
+    private Permit userPermit() {
+        User user = UserRepository.get(this).currentUser();
+        if (user == null || user.permit == null) return null;
+        switch (user.permit) {
+            case COMMUTER: return Permit.COMMUTER;
+            case RESIDENT: return Permit.RESIDENT;
+            case FACULTY:  return Permit.FACULTY;
+            default:       return null;
+        }
+    }
+
+    /**
+     * Busy times chart. For garages UCF counts it uses the saved history (HistoryStore):
+     * past same weekdays if there are any, otherwise all days so far.
+     * With no history yet (or for E, F, G, Libra), it shows the estimate curve, labeled as such.
+     * Earlier today = gold, now = black, later = pale gold. Hours with no data = short grey stub.
+     */
     private void showBusyTimes() {
-        int[] heights = busyCurve();
+        HistoryStore.BusyTimes history = GarageStatus.isTracked(garage)
+                ? HistoryStore.busyTimes(this, garage.code) : null;
+        boolean real = history != null && history.hasData();
+
+        int[] heights = new int[HistoryStore.HOURS];
+        boolean[] missing = new boolean[HistoryStore.HOURS];
+        if (real) {
+            for (int i = 0; i < heights.length; i++) {
+                double pct = history.percent[i];
+                missing[i] = pct < 0;
+                heights[i] = missing[i] ? 4 : (int) Math.max(4, Math.round(pct * 0.95));   // 100% -> 95dp
+            }
+        } else {
+            heights = busyCurve();
+        }
+
         LinearLayout chart = findViewById(R.id.chart_bars);
         chart.removeAllViews();
-
-        int hourIndex = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) - 7;
+        int hourIndex = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) - HistoryStore.FIRST_HOUR;
 
         for (int i = 0; i < heights.length; i++) {
             View bar = new View(this);
@@ -280,24 +372,49 @@ public class GarageDetailActivity extends AppCompatActivity {
             bar.setBackgroundResource(R.drawable.bg_bar);
 
             int c;
-            if (i == hourIndex) c = color(R.color.ucf_ink);
+            if (missing[i]) c = color(R.color.ucf_track);
+            else if (i == hourIndex) c = color(R.color.ucf_ink);
             else if (i < hourIndex) c = color(R.color.ucf_gold);
             else c = color(R.color.ucf_gold_soft);
             bar.setBackgroundTintList(ColorStateList.valueOf(c));
             chart.addView(bar);
         }
 
-        String day = Calendar.getInstance().getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US);
-        ((TextView) findViewById(R.id.txt_chart_day)).setText(day + "s");
-
+        TextView dayTag = findViewById(R.id.txt_chart_day);
         TextView summary = findViewById(R.id.txt_busy_summary);
-        if (garage.permits.contains(Permit.RESIDENT)) {
-            summary.setText("Residents' garage · busiest overnight, emptiest midday");
-        } else if (garage.code.equals("F")) {
-            summary.setText("Events garage · busiest during arena and stadium events");
+        if (real) {
+            String day = Calendar.getInstance().getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US);
+            dayTag.setText(history.sameWeekday ? day + "s" : "All days");
+            summary.setText(busySummary(history) + " · from " + history.days
+                    + (history.days == 1 ? " day" : " days") + " of live data");
         } else {
-            summary.setText("Usually busiest 10 AM–1 PM · Emptiest after 6 PM");
+            dayTag.setText("Estimate");
+            if (!GarageStatus.isTracked(garage)) {
+                summary.setText("Estimate · UCF doesn't publish counts for this garage");
+            } else {
+                summary.setText("Estimate · real busy times appear as live data is saved");
+            }
         }
+    }
+
+    /** "Busiest around 11 AM · Emptiest around 8 PM" from the hours that have data. */
+    private String busySummary(HistoryStore.BusyTimes h) {
+        int busiest = -1, emptiest = -1;
+        for (int i = 0; i < HistoryStore.HOURS; i++) {
+            if (h.percent[i] < 0) continue;
+            if (busiest < 0 || h.percent[i] > h.percent[busiest]) busiest = i;
+            if (emptiest < 0 || h.percent[i] < h.percent[emptiest]) emptiest = i;
+        }
+        if (busiest < 0) return "Not enough data yet";
+        if (busiest == emptiest) return "Around " + Math.round(h.percent[busiest]) + "% full at " + hourLabel(busiest);
+        return "Busiest around " + hourLabel(busiest) + " · Emptiest around " + hourLabel(emptiest);
+    }
+
+    /** chart index -> "11 AM" */
+    private String hourLabel(int index) {
+        int hour = HistoryStore.FIRST_HOUR + index;
+        int h12 = hour % 12 == 0 ? 12 : hour % 12;
+        return h12 + (hour < 12 ? " AM" : " PM");
     }
 
     private int[] busyCurve() {

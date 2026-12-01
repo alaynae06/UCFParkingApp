@@ -7,22 +7,54 @@ import android.database.sqlite.SQLiteDatabase;
 import android.text.format.DateUtils;
 
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Saves the live garage numbers over time (garage_history table) and turns them into the
+ * "Busy times" chart and the "likely full in ~X min" estimate.
+ *
+ * UCF's page only shows the current numbers, so history builds up from the day the app is used:
+ * a row is saved each time the map screen reads parking.ucf.edu (at most every SAVE_EVERY_MS per garage).
+ */
 public final class HistoryStore {
 
-    // keeps from saving info too often
+    /** Don't save the same garage more often than this. */
     private static final long SAVE_EVERY_MS = 10 * DateUtils.MINUTE_IN_MILLIS;
 
-    // keeps about of semesters time worth of history
+    /** Keep about a semester of history. */
     private static final long KEEP_MS = 16 * DateUtils.WEEK_IN_MILLIS;
+
+    /** The chart shows 7 AM to 9 PM. */
     public static final int FIRST_HOUR = 7;
     public static final int HOURS = 15;
 
     private HistoryStore() { }
 
+    // =====================================================================
+    // Saving
+    // =====================================================================
+
+    /** Saves the latest live numbers for every garage (skips garages saved in the last 10 min). */
+    // Results are remembered for a while so redrawing screens doesn't re-query the database
+    // over and over (that froze the screen). Cleared whenever new numbers are saved.
+    private static final long BUSY_CACHE_MS = 5 * DateUtils.MINUTE_IN_MILLIS;
+    private static final long RATE_CACHE_MS = DateUtils.MINUTE_IN_MILLIS;
+    private static final Map<String, BusyTimes> busyCache = new HashMap<>();
+    private static final Map<String, Double> rateCache = new HashMap<>();
+    private static final Map<String, Long> busyCacheTime = new HashMap<>();
+    private static final Map<String, Long> rateCacheTime = new HashMap<>();
+
+    private static void clearCache() {
+        busyCache.clear();
+        rateCache.clear();
+        busyCacheTime.clear();
+        rateCacheTime.clear();
+    }
+
     public static void record(Context c, Map<String, GarageApi.Live> latest) {
         if (latest.isEmpty()) return;
+        clearCache();
         long now = System.currentTimeMillis();
         Calendar cal = Calendar.getInstance();
         int dayKey = cal.get(Calendar.YEAR) * 10000 + (cal.get(Calendar.MONTH) + 1) * 100
@@ -59,17 +91,35 @@ public final class HistoryStore {
         }
     }
 
+    // =====================================================================
+    // Busy times chart
+    // =====================================================================
+
+    /** Average % full per hour (7 AM - 9 PM) and how many different days it's based on. */
     public static final class BusyTimes {
-        public final double[] percent = new double[HOURS];
-        public int days;
-        public boolean sameWeekday;
+        public final double[] percent = new double[HOURS];   // -1 = no data for that hour
+        public int days;                                     // different days with data
+        public boolean sameWeekday;                          // true = only today's weekday was used
 
         public boolean hasData() {
             return days > 0;
         }
     }
 
+    /**
+     * Uses only today's weekday (e.g. past Tuesdays) if there is any; otherwise every day
+     * recorded so far. Returns days == 0 if there's no history for this garage yet.
+     */
     public static BusyTimes busyTimes(Context c, String garage) {
+        Long at = busyCacheTime.get(garage);
+        if (at != null && System.currentTimeMillis() - at < BUSY_CACHE_MS) return busyCache.get(garage);
+        BusyTimes result = computeBusyTimes(c, garage);
+        busyCache.put(garage, result);
+        busyCacheTime.put(garage, System.currentTimeMillis());
+        return result;
+    }
+
+    private static BusyTimes computeBusyTimes(Context c, String garage) {
         int weekday = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
         BusyTimes sameDay = query(c, garage, weekday);
         if (sameDay.hasData()) {
@@ -106,7 +156,24 @@ public final class HistoryStore {
         return out;
     }
 
+    // =====================================================================
+    // "Likely full in ~X min"
+    // =====================================================================
+
+    /**
+     * How fast the garage has been filling over the last ~40 minutes, in % per minute
+     * (0 if not enough recent history or it isn't filling).
+     */
     public static double fillRatePerMinute(Context c, String garage) {
+        Long at = rateCacheTime.get(garage);
+        if (at != null && System.currentTimeMillis() - at < RATE_CACHE_MS) return rateCache.get(garage);
+        double result = computeFillRate(c, garage);
+        rateCache.put(garage, result);
+        rateCacheTime.put(garage, System.currentTimeMillis());
+        return result;
+    }
+
+    private static double computeFillRate(Context c, String garage) {
         long now = System.currentTimeMillis();
         try (Cursor cur = db(c).query(UserDbHelper.HISTORY,
                 new String[]{UserDbHelper.H_PERCENT, UserDbHelper.H_TIME},

@@ -54,12 +54,22 @@ public final class GarageStatus {
     }
 
     private static GarageStatus fromCount(Context c, ParkingSpot s, ReportStore.Summary sum) {
+        boolean liveOk = s.live && GarageApi.isFresh();
+
+        // enough drivers agree, that trumps UCF count
+        if (sum.confirmed != null) {
+            String ucf = liveOk ? s.percentFull + "% per UCF" : "per drivers";
+            String source = "Drivers report " + sum.confirmed.label + " · " + ReportStore.ago(sum.newest)
+                    + (liveOk ? " · UCF count says " + s.percentFull + "% full" : "");
+            return confirmed(c, sum.confirmed, ucf, source, liveOk);
+        }
+
         String note = null;
         if (sum.total > 0) {
             note = "Some drivers say " + sum.leading.label + " · " + ReportStore.ago(sum.newest);
         }
 
-        if (!s.live || !GarageApi.isFresh()) {
+        if (!liveOk) {
             int[] col = grey(c);
             boolean loading = GarageApi.isLoading();
             return new GarageStatus(loading ? "Loading…" : "Unavailable", "—",
@@ -81,19 +91,8 @@ public final class GarageStatus {
 
     private static GarageStatus fromReports(Context c, ReportStore.Summary sum, boolean isFloor) {
         if (sum.confirmed != null) {
-            ReportStore.Type t = sum.confirmed;
-            int[] col;
-            int level, sortKey;
-            switch (t) {
-                case OPEN:    col = green(c);  level = 25;  sortKey = 25;  break;
-                case FILLING: col = orange(c); level = 70;  sortKey = 70;  break;
-                case FULL:    col = red(c);    level = 100; sortKey = 101; break;
-                case CLOSED:  col = red(c);    level = 100; sortKey = 102; break;
-                default:      col = grey(c);   level = 100; sortKey = 102; break;
-            }
-            return new GarageStatus(t.label, t.shortLabel, "per drivers",
-                    "Drivers report " + t.label + " · " + ReportStore.ago(sum.newest),
-                    null, col[0], col[1], level, sortKey, false);
+            return confirmed(c, sum.confirmed, "per drivers",
+                    "Drivers report " + sum.confirmed.label + " · " + ReportStore.ago(sum.newest), false);
         }
 
         int[] col = grey(c);
@@ -105,6 +104,30 @@ public final class GarageStatus {
         return new GarageStatus("Unconfirmed", "—", "unconfirmed",
                 "Some drivers say " + sum.leading.label + " · not confirmed yet",
                 null, col[0], col[1], 0, 150, false);
+    }
+
+    private static GarageStatus confirmed(Context c, ReportStore.Type t, String smallText, String source,
+                                          boolean hasCount) {
+        int[] col;
+        int level, sortKey;
+        switch (t) {
+            case OPEN:    col = green(c);  level = 25;  sortKey = 25;  break;
+            case FILLING: col = orange(c); level = 70;  sortKey = 70;  break;
+            case FULL:    col = red(c);    level = 100; sortKey = 101; break;
+            case CLOSED:  col = red(c);    level = 100; sortKey = 102; break;
+            default:      col = grey(c);   level = 100; sortKey = 102; break;   // BLOCKED
+        }
+        return new GarageStatus(t.label, t.shortLabel, smallText, source,
+                null, col[0], col[1], level, sortKey, hasCount);
+    }
+
+    public static boolean reportedUnusable(Context c, ParkingSpot s) {
+        ReportStore.Type t = ReportStore.summary(c, s.code).confirmed;
+        return t == ReportStore.Type.FULL || t == ReportStore.Type.CLOSED || t == ReportStore.Type.BLOCKED;
+    }
+
+    public static boolean hasConfirmedReport(Context c, ParkingSpot s) {
+        return ReportStore.summary(c, s.code).confirmed != null;
     }
 
     private static int[] red(Context c)    { return pair(c, R.color.ucf_red, R.color.ucf_red_soft); }

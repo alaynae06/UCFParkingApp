@@ -56,6 +56,8 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Locale;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -87,6 +89,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         public void run() {
             GarageApi.refresh(MapHomeActivity.this, success -> {
                 lastFetchFailed = !success;
+                if (success) HistoryStore.record(MapHomeActivity.this, GarageApi.snapshot());   // build busy-times history
                 GarageApi.applyTo(allSpots);
                 render();
             });
@@ -153,8 +156,10 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         setUpBottomSheet();
         setUpSearch();
         setUpChips();
+        selectedPermit = userPermit();   // start filtered to the permit chosen during onboarding
         setUpMapButtons();
         setUpBottomNav();
+        showUserAvatar();
 
         if (!hasLocationPermission() && !askedForLocation) {
             askedForLocation = true;
@@ -187,7 +192,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
 
     @Override
     protected void onDestroy() {
-        GarageApi.release();
+        GarageApi.release(this);
         super.onDestroy();
     }
 
@@ -208,6 +213,201 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                     : "Loading live counts…";
         }
         txtLastUpdated.setText(text);
+    }
+
+    private void updatePredictionBanner(boolean searching) {
+        if (searching || !GarageApi.isFresh()) {
+            bannerPrediction.setVisibility(View.GONE);
+            return;
+        }
+
+        List<ParkingSpot> garages = new ArrayList<>();
+        for (ParkingSpot s : allSpots) {
+            if (s.isGarage() && s.live && GarageStatus.isTracked(s) && s.allows(selectedPermit)
+                    && !GarageStatus.reportedUnusable(this, s)) garages.add(s);
+        }
+        if (garages.isEmpty()) {
+            bannerPrediction.setVisibility(View.GONE);
+            return;
+        }
+
+        ParkingSpot leastFull = null;
+        for (ParkingSpot s : garages) {
+            if (leastFull == null || s.percentFull < leastFull.percentFull) leastFull = s;
+        }
+
+        TextView title = findViewById(R.id.txt_prediction_title);
+        TextView detail = findViewById(R.id.txt_prediction_detail);
+        String tryAlt = "Try " + leastFull.name + " · " + leastFull.percentFull + "% full";
+
+        if (showFollowedGarageWarning(title, detail)) {
+            bannerPrediction.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        ParkingSpot soonest = null;
+        double soonestMinutes = Double.MAX_VALUE;
+        for (ParkingSpot s : garages) {
+            if (s.percentFull >= 95) continue;
+            double rate = HistoryStore.fillRatePerMinute(this, s.code);
+            if (rate <= 0) continue;
+            double minutes = (100 - s.percentFull) / rate;
+            if (minutes <= 60 && minutes < soonestMinutes) {
+                soonest = s;
+                soonestMinutes = minutes;
+            }
+        }
+        if (soonest != null) {
+            long rounded = Math.max(5, Math.round(soonestMinutes / 5.0) * 5);
+            title.setText(soonest.name + " likely full in ~" + rounded + " min");
+            detail.setText(soonest == leastFull ? soonest.percentFull + "% full and filling" : tryAlt);
+            bannerPrediction.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        int nextIndex = hour + 1 - HistoryStore.FIRST_HOUR;
+        if (nextIndex >= 0 && nextIndex < HistoryStore.HOURS) {
+            ParkingSpot busiest = null;
+            double busiestPct = 0;
+            boolean sameWeekday = false;
+            for (ParkingSpot s : garages) {
+                if (s.percentFull >= 95) continue;
+                HistoryStore.BusyTimes h = HistoryStore.busyTimes(this, s.code);
+                double pct = h.hasData() ? h.percent[nextIndex] : -1;
+                if (pct >= 90 && pct > busiestPct && pct > s.percentFull) {
+                    busiest = s;
+                    busiestPct = pct;
+                    sameWeekday = h.sameWeekday;
+                }
+            }
+            if (busiest != null) {
+                String day = Calendar.getInstance().getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US);
+                title.setText(busiest.name + " usually fills up by " + hourText(hour + 1));
+                detail.setText((sameWeekday ? "Based on past " + day + "s" : "Based on past days")
+                        + (busiest == leastFull ? "" : " · " + tryAlt));
+                bannerPrediction.setVisibility(View.VISIBLE);
+                return;
+            }
+        }
+
+        for (ParkingSpot s : garages) {
+            if (s.percentFull >= 95) {
+                title.setText(s.name + " is full right now");
+                detail.setText(tryAlt);
+                bannerPrediction.setVisibility(View.VISIBLE);
+                return;
+            }
+        }
+
+        List<ParkingSpot> mine = new ArrayList<>();
+        for (ParkingSpot s : followedGarages()) {
+            if (GarageStatus.isTracked(s) && s.live) mine.add(s);
+        }
+        if (!mine.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Math.min(2, mine.size()); i++) {
+                ParkingSpot s = mine.get(i);
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(s.name).append(" ").append(s.percentFull).append("%");
+            }
+            title.setText(mine.size() == 1 ? "Your garage has space" : "Your garages have space");
+            detail.setText(sb.toString());
+            bannerPrediction.setVisibility(View.VISIBLE);
+            return;
+        }
+        title.setText("Plenty of space right now");
+        detail.setText("Least full: " + leastFull.name + " · "
+                + String.format(Locale.US, "%,d spaces open", leastFull.spacesLeft()));
+        bannerPrediction.setVisibility(View.VISIBLE);
+    }
+
+    private List<ParkingSpot> followedGarages() {
+        List<ParkingSpot> out = new ArrayList<>();
+        for (ParkingSpot s : allSpots) {
+            if (s.isGarage() && GarageDetailActivity.isFollowing(this, s.code)) out.add(s);
+        }
+        out.sort(Comparator.comparingInt(s -> s.percentFull));
+        return out;
+    }
+
+    private boolean showFollowedGarageWarning(TextView title, TextView detail) {
+        List<ParkingSpot> mine = followedGarages();
+        if (mine.isEmpty()) return false;
+
+        for (ParkingSpot s : mine) {
+            if (GarageStatus.reportedUnusable(this, s)) {
+                ReportStore.Type t = ReportStore.summary(this, s.code).confirmed;
+                title.setText("Your " + s.name + ": drivers report " + t.label);
+                detail.setText(alternativeText(s));
+                return true;
+            }
+        }
+
+        List<ParkingSpot> counted = new ArrayList<>();
+        for (ParkingSpot s : mine) if (GarageStatus.isTracked(s) && s.live) counted.add(s);
+
+        for (ParkingSpot s : counted) {
+            if (s.percentFull >= 95) {
+                title.setText("Your " + s.name + " is full right now");
+                detail.setText(alternativeText(s));
+                return true;
+            }
+        }
+
+        for (ParkingSpot s : counted) {
+            double rate = HistoryStore.fillRatePerMinute(this, s.code);
+            if (rate <= 0) continue;
+            double minutes = (100 - s.percentFull) / rate;
+            if (minutes <= 60) {
+                long rounded = Math.max(5, Math.round(minutes / 5.0) * 5);
+                title.setText("Your " + s.name + " likely full in ~" + rounded + " min");
+                detail.setText(alternativeText(s));
+                return true;
+            }
+        }
+
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        int next = hour + 1 - HistoryStore.FIRST_HOUR;
+        if (next >= 0 && next < HistoryStore.HOURS) {
+            for (ParkingSpot s : counted) {
+                HistoryStore.BusyTimes h = HistoryStore.busyTimes(this, s.code);
+                if (h.hasData() && h.percent[next] >= 90 && h.percent[next] > s.percentFull) {
+                    String day = Calendar.getInstance().getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US);
+                    title.setText("Your " + s.name + " usually fills up by " + hourText(hour + 1));
+                    detail.setText((h.sameWeekday ? "Based on past " + day + "s · " : "")
+                            + alternativeText(s));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private String alternativeText(ParkingSpot busy) {
+        Permit mine = userPermit();
+        ParkingSpot bestFollowed = null, best = null;
+        for (ParkingSpot s : allSpots) {
+            if (!s.isGarage() || s.code.equals(busy.code)) continue;
+            if (!GarageStatus.isTracked(s) || !s.live || GarageStatus.reportedUnusable(this, s)) continue;
+            if (s.percentFull >= 95) continue;
+            boolean permitOk = false;
+            if (mine != null) permitOk = s.permits.contains(mine);
+            else for (Permit p : busy.permits) if (s.permits.contains(p)) permitOk = true;
+            if (!permitOk) continue;
+
+            if (GarageDetailActivity.isFollowing(this, s.code) && s.percentFull < 80
+                    && (bestFollowed == null || s.percentFull < bestFollowed.percentFull)) bestFollowed = s;
+            if (best == null || s.percentFull < best.percentFull) best = s;
+        }
+        ParkingSpot pick = bestFollowed != null ? bestFollowed : best;
+        if (pick == null) return "No other garages with space for your permit right now";
+        return "Try " + pick.name + " · " + pick.percentFull + "% full";
+    }
+
+    private static String hourText(int hour) {
+        int h12 = hour % 12 == 0 ? 12 : hour % 12;
+        return h12 + (hour < 12 || hour == 24 ? " AM" : " PM");
     }
 
     @Override
@@ -580,8 +780,10 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         }
 
         final String q = searchQuery;
+        // garages with "Notify me" turned on float to the top (after the best search matches)
         Comparator<ParkingSpot> order = Comparator
                 .comparingInt((ParkingSpot s) -> searching ? -s.matchScore(q) : 0)
+                .thenComparing(s -> !GarageDetailActivity.isFollowing(this, s.code))
                 .thenComparing(s -> !s.isGarage())
                 .thenComparingInt(s -> s.isGarage() ? GarageStatus.of(this, s).sortKey : 0)
                 .thenComparingDouble(s -> s.distanceMiles);
@@ -590,7 +792,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         txtSheetTitle.setText(searching
                 ? "Results for “" + searchQuery + "”"
                 : "Garages near you");
-        bannerPrediction.setVisibility(searching ? View.GONE : View.VISIBLE);
+        updatePredictionBanner(searching);
         txtNoResults.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
 
         listGarages.removeAllViews();
@@ -619,6 +821,11 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         TextView left = card.findViewById(R.id.txt_left);
 
         name.setText(spot.name);
+
+        // bell next to the name for garages the user gets alerts for
+        View followBell = card.findViewById(R.id.img_following);
+        followBell.setVisibility(spot.isGarage() && GarageDetailActivity.isFollowing(this, spot.code)
+                ? View.VISIBLE : View.GONE);
         badge.setText(spot.badge());
 
         if (spot.isGarage()) {
@@ -632,7 +839,8 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             status.setBackgroundTintList(ColorStateList.valueOf(st.soft));
             status.setTextColor(st.strong);
 
-            String info = GarageStatus.isTracked(spot) ? spot.permitLabel
+            String info = GarageStatus.isTracked(spot) && !GarageStatus.hasConfirmedReport(this, spot)
+                    ? spot.permitLabel
                     : (st.label.equals("No recent reports") ? "Status from driver reports" : st.source);
             subtitle.setText(info + " · " + spot.distanceText());
 
@@ -743,9 +951,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             txtGarage.setText(reportGarage.name + (reportGarageIsHere ? " · you’re here" : ""));
             btnSubmit.setText("Report \u201C" + reportType.label + "\u201D"
                     + (reportFloor > 0 ? " · " + reportGarage.floorName(reportFloor) : ""));
-            txtHint.setText(GarageStatus.isTracked(reportGarage) && reportFloor == 0
-                    ? reportGarage.name + " uses UCF's live count · your report shows as a note"
-                    : "Status updates once several drivers report the same thing");
+            txtHint.setText("Status updates once several drivers report the same thing");
             for (Map.Entry<View, ReportStore.Type> e : options.entrySet()) {
                 boolean selected = e.getValue() == reportType;
                 e.getKey().setBackground(optionBackground(e.getValue(), selected));
@@ -850,9 +1056,6 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     }
 
     private String reportThanks(ParkingSpot garage, int floor, ReportStore.Type type) {
-        if (floor == 0 && GarageStatus.isTracked(garage)) {
-            return "Thanks! Your report is noted. " + garage.name + " uses UCF's live count.";
-        }
         String where = floor > 0 ? garage.name + " " + garage.floorName(floor) : garage.name;
         ReportStore.Summary sum = ReportStore.summary(this, garage.code, floor);
         if (sum.confirmed == type) {
@@ -919,9 +1122,73 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         findViewById(R.id.btn_locate).setOnClickListener(v -> onLocateClicked());
     }
 
+    private Permit userPermit() {
+        User user = UserRepository.get(this).currentUser();
+        if (user == null || user.permit == null) return null;
+        switch (user.permit) {
+            case COMMUTER: return Permit.COMMUTER;
+            case RESIDENT: return Permit.RESIDENT;
+            case FACULTY:  return Permit.FACULTY;
+            default:       return null;   // NONE
+        }
+    }
+
+    private void showUserAvatar() {
+        TextView initials = findViewById(R.id.txt_avatar_initials);
+        View icon = findViewById(R.id.img_avatar_icon);
+        User user = UserRepository.get(this).currentUser();
+        String text = user != null ? initialsFor(user.preferredName) : "";
+        initials.setText(text);
+        initials.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        icon.setVisibility(text.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private static String initialsFor(String name) {
+        if (name == null || name.trim().isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String part : name.trim().split("\\s+")) {
+            if (!part.isEmpty() && sb.length() < 2) sb.append(Character.toUpperCase(part.charAt(0)));
+        }
+        return sb.toString();
+    }
+
     private void openProfile() {
-        // TODO: start ProfileActivity once it exists
-        comingSoon("Profile");
+        UserRepository users = UserRepository.get(this);
+        User user = users.currentUser();
+        if (user == null) {
+            goToLogin();
+            return;
+        }
+        String name = user.preferredName != null ? user.preferredName : "No name set";
+        String permit = permitLabel(user.permit);
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setMessage(user.email + "\n\nPermit: " + permit)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Change permit", (d, w) ->
+                        startActivity(new Intent(this, OnboardingPermitActivity.class)))
+                .setNegativeButton("Log out", (d, w) -> {
+                    users.logout();
+                    goToLogin();
+                })
+                .show();
+    }
+
+    private static String permitLabel(User.Permit p) {
+        if (p == null) return "Not chosen";
+        switch (p) {
+            case COMMUTER: return "Commuter";
+            case RESIDENT: return "Resident";
+            case FACULTY:  return "Faculty & Staff";
+            default:       return "No permit";
+        }
+    }
+
+    private void goToLogin() {
+        Intent i = new Intent(this, LoginActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(i);
+        finish();
     }
 
     private void setUpBottomNav() {

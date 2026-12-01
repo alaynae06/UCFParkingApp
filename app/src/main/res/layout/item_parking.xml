@@ -39,6 +39,17 @@
                 android:id="@+id/txt_name"
                 style="@style/Ucf.BodyBold" />
 
+            <!-- shown when "Notify me" is on for this garage -->
+            <ImageView
+                android:id="@+id/img_following"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="You get alerts for this garage"
+                android:src="@drawable/ic_bell"
+                android:tint="@color/ucf_faculty"
+                android:visibility="gone" />
+
             <!-- status tag: Open / Filling fast / Full -->
             <TextView
                 android:id="@+id/txt_status"

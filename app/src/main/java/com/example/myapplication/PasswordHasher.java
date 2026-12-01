@@ -9,10 +9,6 @@ import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-/**
- * Salted PBKDF2 password hashing. Pure Java (no Android classes) so it can be unit tested on the JVM.
- * Passwords are never stored in plain text; only the salt, iteration count and derived hash are kept.
- */
 public final class PasswordHasher {
 
     public static final int DEFAULT_ITERATIONS = 120_000;
@@ -23,14 +19,12 @@ public final class PasswordHasher {
 
     private PasswordHasher() { }
 
-    /** A fresh random salt, Base64 encoded. */
     public static String newSalt() {
         byte[] salt = new byte[SALT_BYTES];
         RANDOM.nextBytes(salt);
         return Base64.getEncoder().encodeToString(salt);
     }
 
-    /** Derives the Base64 encoded hash of {@code password} with the given salt and iteration count. */
     public static String hash(String password, String saltB64, int iterations) {
         char[] chars = password.toCharArray();
         PBEKeySpec spec = new PBEKeySpec(chars, Base64.getDecoder().decode(saltB64), iterations, KEY_BITS);
@@ -45,7 +39,6 @@ public final class PasswordHasher {
         }
     }
 
-    /** Constant-time check of {@code password} against a stored hash. */
     public static boolean matches(String password, String saltB64, int iterations, String expectedHashB64) {
         byte[] actual = hash(password, saltB64, iterations).getBytes(StandardCharsets.UTF_8);
         byte[] expected = expectedHashB64.getBytes(StandardCharsets.UTF_8);

@@ -13,10 +13,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * First screen of the app. Signs in an existing user or creates a new account (local database).
- * If someone is already signed in, goes straight to the map.
- */
 public class LoginActivity extends AppCompatActivity {
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -107,7 +103,6 @@ public class LoginActivity extends AppCompatActivity {
         setBusy(true);
         final boolean creating = createMode;
 
-        // Password hashing is slow on purpose, so keep it off the UI thread.
         worker.execute(() -> {
             String problem = null;
             boolean ok = false;

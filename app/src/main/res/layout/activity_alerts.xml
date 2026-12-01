@@ -83,6 +83,7 @@
 
                     <TextView
                         style="@style/Ucf.BodyBold"
+                        android:id="@+id/banner_title"
                         android:text="Garage B is 88% full"
                         android:textColor="#FFFFFF"
                         android:textStyle="normal" />
@@ -90,6 +91,7 @@
                     <TextView
                         style="@style/Ucf.Caption"
                         android:layout_marginTop="2dp"
+                        android:id="@+id/banner_detail"
                         android:text="Likely full in ~20 min · 2 min ago"
                         android:textColor="@color/ucf_ink_3"
                         android:textSize="12sp" />
@@ -112,160 +114,6 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="4dp">
-
-                <!-- Garage B -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="62dp"
-                    android:orientation="horizontal"
-                    android:paddingVertical="10dp">
-
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_orange_soft"
-                        android:gravity="center"
-                        android:text="B"
-                        android:textColor="@color/ucf_orange"
-                        android:textSize="16sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Garage B"
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:layout_marginTop="2dp"
-                            android:text="Commuter · 88% full"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switch_garage_b"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checked="true"
-                        app:thumbTint="@color/switch_thumb"
-                        app:trackDecorationTint="@android:color/transparent"
-                        app:trackTint="@color/switch_track" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/ucf_line" />
-
-                <!-- Garage A -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="62dp"
-                    android:orientation="horizontal"
-                    android:paddingVertical="10dp">
-
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_green_soft"
-                        android:gravity="center"
-                        android:text="A"
-                        android:textColor="@color/ucf_green"
-                        android:textSize="16sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Garage A"
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:layout_marginTop="2dp"
-                            android:text="Commuter · Faculty · 45% full"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switch_garage_a"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checked="true"
-                        app:thumbTint="@color/switch_thumb"
-                        app:trackDecorationTint="@android:color/transparent"
-                        app:trackTint="@color/switch_track" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/ucf_line" />
-
-                <!-- Garage I -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="62dp"
-                    android:orientation="horizontal"
-                    android:paddingVertical="10dp">
-
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_green_soft"
-                        android:gravity="center"
-                        android:text="I"
-                        android:textColor="@color/ucf_green"
-                        android:textSize="16sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Garage I"
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:layout_marginTop="2dp"
-                            android:text="Commuter · Resident · 30% full"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switch_garage_i"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checked="false"
-                        app:thumbTint="@color/switch_thumb"
-                        app:trackDecorationTint="@android:color/transparent"
-                        app:trackTint="@color/switch_track" />
-                </LinearLayout>
             </LinearLayout>
 
             <!-- ===== NOTIFY ME WHEN A GARAGE... ===== -->

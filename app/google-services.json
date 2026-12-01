@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "418964051589",
+    "project_id": "ucf-garage-app",
+    "storage_bucket": "ucf-garage-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:418964051589:android:665884714918f1549e7bec",
+        "android_client_info": {
+          "package_name": "com.example.myapplication"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCKMb8GpKYOqzKtoegpqk0CQJl93dSP3k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

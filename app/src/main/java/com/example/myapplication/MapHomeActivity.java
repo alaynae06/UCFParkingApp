@@ -88,6 +88,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
             GarageApi.refresh(MapHomeActivity.this, success -> {
                 lastFetchFailed = !success;
                 GarageApi.applyTo(allSpots);
+                AlertEngine.check(MapHomeActivity.this, allSpots);
                 render();
             });
             refreshHandler.postDelayed(this, GarageApi.REFRESH_MS);
@@ -925,9 +926,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     }
 
     private void setUpBottomNav() {
-        // nav_map: already here
-        findViewById(R.id.nav_forum).setOnClickListener(v -> comingSoon("Forum"));
-        findViewById(R.id.nav_alerts).setOnClickListener(v -> comingSoon("Alerts"));
+        BottomNav.setUp(this, BottomNav.Tab.MAP);
         findViewById(R.id.nav_profile).setOnClickListener(v -> openProfile());
     }
 

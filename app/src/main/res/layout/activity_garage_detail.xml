@@ -5,7 +5,9 @@
     android:layout_height="match_parent"
     android:background="@color/ucf_bg">
 
+    <!-- the id lets Android keep the scroll position when the phone is rotated -->
     <ScrollView
+        android:id="@+id/detail_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"

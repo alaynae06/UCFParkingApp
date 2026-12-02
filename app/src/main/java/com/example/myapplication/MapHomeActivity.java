@@ -3,6 +3,7 @@ package com.example.myapplication;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -47,6 +48,7 @@ import com.google.android.gms.maps.GoogleMap;
 import com.google.android.gms.maps.OnMapReadyCallback;
 import com.google.android.gms.maps.SupportMapFragment;
 import com.google.android.gms.maps.model.BitmapDescriptor;
+import com.google.android.gms.maps.model.CameraPosition;
 import com.google.android.gms.maps.model.BitmapDescriptorFactory;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.LatLngBounds;
@@ -127,6 +129,42 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     private LocationManager locationManager;
     private final android.location.LocationListener locationListener = this::onLocationChanged;
 
+    // ----- rotation: what to put back after the screen is rebuilt -----
+    private static final String KEY_PERMIT = "permit";
+    private static final String KEY_SHEET = "sheet_state";
+    private static final String KEY_CAMERA = "camera";
+    private static final String KEY_USER_MOVED = "user_moved_map";
+    private static final String KEY_REPORT_OPEN = "report_open";
+    private static final String KEY_REPORT_GARAGE = "report_garage";
+    private static final String KEY_REPORT_FLOOR = "report_floor";
+    private static final String KEY_REPORT_TYPE = "report_type";
+
+    private CameraPosition restoredCamera;      // map view from before the rotation (null = fresh start)
+    private BottomSheetDialog reportDialog;     // the open report sheet, if any
+    private int lastStableSheetState = BottomSheetBehavior.STATE_HALF_EXPANDED;
+
+    /** True when the phone is sideways. */
+    private boolean isLandscape() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        if (sheetBehavior == null) return;   // never finished setting up (e.g. sent to login)
+        out.putString(KEY_PERMIT, selectedPermit == null ? "ALL" : selectedPermit.name());
+        out.putInt(KEY_SHEET, lastStableSheetState);
+        if (map != null) out.putParcelable(KEY_CAMERA, map.getCameraPosition());
+        out.putBoolean(KEY_USER_MOVED, userMovedMap);
+        boolean reportOpen = reportDialog != null && reportDialog.isShowing();
+        out.putBoolean(KEY_REPORT_OPEN, reportOpen);
+        if (reportOpen && reportGarage != null) {
+            out.putString(KEY_REPORT_GARAGE, reportGarage.code);
+            out.putInt(KEY_REPORT_FLOOR, reportFloor);
+            out.putString(KEY_REPORT_TYPE, reportType.name());
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -153,10 +191,12 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         searchArea = findViewById(R.id.search_bar).getParent() instanceof View
                 ? (View) findViewById(R.id.search_bar).getParent() : null;
 
+        if (isLandscape()) useSidePanelLayout();
         setUpBottomSheet();
         setUpSearch();
         setUpChips();
         selectedPermit = userPermit();   // start filtered to the permit chosen during onboarding
+        if (savedInstanceState != null) restoreState(savedInstanceState);
         setUpMapButtons();
         setUpBottomNav();
         showUserAvatar();
@@ -173,6 +213,54 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         SupportMapFragment mapFragment =
                 (SupportMapFragment) getSupportFragmentManager().findFragmentById(R.id.map_fragment);
         if (mapFragment != null) mapFragment.getMapAsync(this);
+    }
+
+    /** Puts back the chip, sheet, map view and open report sheet after a rotation. */
+    @SuppressWarnings("deprecation")   // getParcelable(String) is fine here
+    private void restoreState(Bundle in) {
+        String permit = in.getString(KEY_PERMIT, "ALL");
+        selectedPermit = "ALL".equals(permit) ? null : Permit.valueOf(permit);
+
+        int state = in.getInt(KEY_SHEET, BottomSheetBehavior.STATE_HALF_EXPANDED);
+        lastStableSheetState = state;
+        sheetBehavior.setState(state);
+
+        restoredCamera = in.getParcelable(KEY_CAMERA);
+        userMovedMap = in.getBoolean(KEY_USER_MOVED, false);
+
+        if (in.getBoolean(KEY_REPORT_OPEN, false)) {
+            String garage = in.getString(KEY_REPORT_GARAGE);
+            int floor = in.getInt(KEY_REPORT_FLOOR, 0);
+            String type = in.getString(KEY_REPORT_TYPE, ReportStore.Type.CLOSED.name());
+            // reopen once the screen is up
+            bottomSheet.post(() -> showReportSheet(garage, floor, ReportStore.Type.valueOf(type)));
+        }
+    }
+
+    /**
+     * Sideways: the garage list becomes a panel on the left (about half the width) instead of
+     * a sheet across the whole bottom, so the map stays visible on the right.
+     */
+    private void useSidePanelLayout() {
+        View sheet = findViewById(R.id.bottom_sheet);
+        androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams lp =
+                (androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams) sheet.getLayoutParams();
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        lp.width = Math.min(Math.round(dp(420)), screenWidth / 2);
+        lp.gravity = android.view.Gravity.START;
+        sheet.setLayoutParams(lp);
+
+        // flag + locate buttons: pin them to the bottom-right of the map (above the tab bar)
+        // instead of riding on top of the panel, so they're always visible sideways
+        View buttons = findViewById(R.id.map_buttons);
+        androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams blp =
+                (androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams) buttons.getLayoutParams();
+        blp.setAnchorId(View.NO_ID);
+        blp.anchorGravity = android.view.Gravity.NO_GRAVITY;
+        blp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
+        blp.setMarginEnd(Math.round(dp(16)));
+        blp.bottomMargin = Math.round(dp(100));
+        buttons.setLayoutParams(blp);
     }
 
     @Override
@@ -192,6 +280,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
 
     @Override
     protected void onDestroy() {
+        if (reportDialog != null) reportDialog.dismiss();   // avoid a leaked window on rotation
         GarageApi.release(this);
         super.onDestroy();
     }
@@ -458,8 +547,13 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         map.getUiSettings().setTiltGesturesEnabled(false);
 
         updateMapPadding();
-        map.moveCamera(CameraUpdateFactory.newLatLngZoom(UCF_CENTER, CAMPUS_ZOOM));
-        map.setOnMapLoadedCallback(() -> showAllGarages(false));
+        if (restoredCamera != null) {
+            // after a rotation: keep looking at the same spot
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(restoredCamera));
+        } else {
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(UCF_CENTER, CAMPUS_ZOOM));
+            map.setOnMapLoadedCallback(() -> showAllGarages(false));
+        }
         map.setOnCameraMoveStartedListener(reason -> {
             if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) userMovedMap = true;
         });
@@ -569,6 +663,11 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         if (map == null) return;
         View parent = (View) bottomSheet.getParent();
         int top = searchArea != null ? searchArea.getBottom() : 0;
+        if (isLandscape()) {
+            // panel on the left: keep the map's center and Google logo in the open area on the right
+            map.setPadding(bottomSheet.getWidth(), top, 0, Math.round(dp(90)));
+            return;
+        }
         int bottom = Math.max(0, parent.getHeight() - bottomSheet.getTop());
         map.setPadding(0, top, 0, bottom);
     }
@@ -658,11 +757,21 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         btnSeeAll = findViewById(R.id.btn_see_all);
         sheetScroll = findViewById(R.id.sheet_scroll);
         sheetBehavior = BottomSheetBehavior.from(bottomSheet);
+        if (isLandscape()) {
+            // short screen: open the panel further and keep a smaller collapsed header
+            sheetBehavior.setHalfExpandedRatio(0.7f);
+            sheetBehavior.setPeekHeight(Math.round(dp(150)));
+        }
         sheetBehavior.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
 
         sheetBehavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
             @Override
             public void onStateChanged(@NonNull View sheet, int newState) {
+                if (newState == BottomSheetBehavior.STATE_COLLAPSED
+                        || newState == BottomSheetBehavior.STATE_HALF_EXPANDED
+                        || newState == BottomSheetBehavior.STATE_EXPANDED) {
+                    lastStableSheetState = newState;   // saved for rotation
+                }
                 updateSheetUi();
                 if (searchQuery.isEmpty() && !userMovedMap
                         && (newState == BottomSheetBehavior.STATE_COLLAPSED
@@ -704,8 +813,16 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     }
 
     private void updateMapButtons() {
-        float fadeStart = dp(330);
-        float fadeEnd = dp(230);
+        if (isLandscape()) {
+            // sideways the buttons sit on the map, beside the panel - always shown
+            mapButtons.setAlpha(1f);
+            mapButtons.setVisibility(View.VISIBLE);
+            return;
+        }
+        // fade out as the sheet's top gets close to the search bar + chips
+        float overlayBottom = searchArea != null ? searchArea.getBottom() : dp(120);
+        float fadeEnd = overlayBottom + dp(100);    // fully gone here
+        float fadeStart = fadeEnd + dp(80);         // starts fading here
         float top = bottomSheet.getTop();
         float alpha = Math.max(0f, Math.min(1f, (top - fadeEnd) / (fadeStart - fadeEnd)));
         mapButtons.setAlpha(alpha);
@@ -957,7 +1074,14 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     private boolean reportGarageIsHere = false;
 
     private void showReportSheet(String presetCode) {
+        showReportSheet(presetCode, 0, ReportStore.Type.CLOSED);
+    }
+
+    /** Opens the report sheet; floor + type are put back after a rotation. */
+    private void showReportSheet(String presetCode, int presetFloor, ReportStore.Type presetType) {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
+        reportDialog = dialog;
+        dialog.setOnDismissListener(d -> { if (reportDialog == dialog) reportDialog = null; });
         View sheet = LayoutInflater.from(this).inflate(R.layout.sheet_report, null);
         dialog.setContentView(sheet);
 
@@ -970,8 +1094,8 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                 }
             }
         }
-        reportType = ReportStore.Type.CLOSED;
-        reportFloor = 0;
+        reportType = presetType;
+        reportFloor = Math.max(0, Math.min(presetFloor, reportGarage.levels));
         LinearLayout floorChips = sheet.findViewById(R.id.floor_chips);
 
         TextView txtGarage = sheet.findViewById(R.id.txt_pick_garage);

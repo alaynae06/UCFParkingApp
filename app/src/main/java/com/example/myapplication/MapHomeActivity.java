@@ -93,6 +93,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
                 lastFetchFailed = !success;
                 if (success) HistoryStore.record(MapHomeActivity.this, GarageApi.snapshot());   // build busy-times history
                 GarageApi.applyTo(allSpots);
+                AlertEngine.check(MapHomeActivity.this, allSpots);
                 render();
             });
             refreshHandler.postDelayed(this, GarageApi.REFRESH_MS);
@@ -1317,27 +1318,9 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
         return sb.toString();
     }
 
-    /** Profile popup: name, email, permit, with Change permit and Log out. */
+    /** Opens the Profile screen. */
     private void openProfile() {
-        UserRepository users = UserRepository.get(this);
-        User user = users.currentUser();
-        if (user == null) {
-            goToLogin();
-            return;
-        }
-        String name = user.preferredName != null ? user.preferredName : "No name set";
-        String permit = permitLabel(user.permit);
-        new AlertDialog.Builder(this)
-                .setTitle(name)
-                .setMessage(user.email + "\n\nPermit: " + permit)
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Change permit", (d, w) ->
-                        startActivity(new Intent(this, OnboardingPermitActivity.class)))
-                .setNegativeButton("Log out", (d, w) -> {
-                    users.logout();
-                    goToLogin();
-                })
-                .show();
+        startActivity(new Intent(this, ProfileActivity.class));
     }
 
     private static String permitLabel(User.Permit p) {
@@ -1359,9 +1342,7 @@ public class MapHomeActivity extends AppCompatActivity implements OnMapReadyCall
     }
 
     private void setUpBottomNav() {
-        // nav_map: already here
-        findViewById(R.id.nav_forum).setOnClickListener(v -> comingSoon("Forum"));
-        findViewById(R.id.nav_alerts).setOnClickListener(v -> comingSoon("Alerts"));
+        BottomNav.setUp(this, BottomNav.Tab.MAP);
         findViewById(R.id.nav_profile).setOnClickListener(v -> openProfile());
     }
 

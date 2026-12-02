@@ -3,5 +3,7 @@
     <!-- Password hashes and the signed-in session stay on this device. -->
     <exclude domain="database" path="ucf_parking_users.db" />
     <exclude domain="database" path="ucf_parking_users.db-journal" />
+    <exclude domain="database" path="ucf_parking_forum.db" />
+    <exclude domain="database" path="ucf_parking_forum.db-journal" />
     <exclude domain="sharedpref" path="user_session.xml" />
 </full-backup-content>

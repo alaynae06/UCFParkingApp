@@ -1,11 +1,17 @@
 package com.example.myapplication;
 
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.text.format.DateUtils;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -63,16 +69,90 @@ public final class ReportStore {
     }
 
     private static final String PREFS = "garage_reports_v2";
+    private static final String KEY_REPORTS = "reports";
     private static final String KEY_USER = "my_user_id";
 
     private ReportStore() { }
+
+    // ---- shared (Firestore) reports: everyone's driver reports, kept up to date live ----
+
+    private static ListenerRegistration reg;
+    private static volatile List<Report> cloud = new ArrayList<>();
+    private static Runnable onChange;
+
+    /** Run {@code r} (on the main thread) whenever shared reports change; pass null to stop. */
+    public static void setOnChange(Runnable r) {
+        onChange = r;
+        if (r != null) ensureStarted();
+    }
+
+    private static void ensureStarted() {
+        if (reg != null || FirebaseAuth.getInstance().getCurrentUser() == null) return;
+        long since = System.currentTimeMillis() - KEEP_MS;
+        reg = FirebaseFirestore.getInstance().collection("reports")
+                .whereGreaterThan("time", since)
+                .addSnapshotListener((snap, error) -> {
+                    if (error != null || snap == null) return;
+                    List<Report> fresh = new ArrayList<>();
+                    for (DocumentSnapshot d : snap.getDocuments()) {
+                        String garage = d.getString("garage");
+                        String type = d.getString("type");
+                        String user = d.getString("userId");
+                        Long time = d.getLong("time");
+                        Long floor = d.getLong("floor");
+                        if (garage == null || type == null || user == null || time == null) continue;
+                        try {
+                            fresh.add(new Report(garage, floor == null ? 0 : floor.intValue(),
+                                    Type.valueOf(type), user, time));
+                        } catch (IllegalArgumentException ignored) {
+                            // a report type from a newer app version: skip it
+                        }
+                    }
+                    cloud = fresh;
+                    Runnable r = onChange;
+                    if (r != null) r.run();
+                });
+    }
+
+    /** Closes the live connection and forgets shared reports (used on sign-out). */
+    public static void stop() {
+        if (reg != null) {
+            reg.remove();
+            reg = null;
+        }
+        cloud = new ArrayList<>();
+        onChange = null;
+    }
 
     public static void save(Context c, String garage, Type type) {
         save(c, garage, 0, type);
     }
 
     public static void save(Context c, String garage, int floor, Type type) {
-        add(c, new Report(garage, floor, type, myUserId(c), System.currentTimeMillis()));
+        FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+        long now = System.currentTimeMillis();
+        if (u == null) { // not signed in (shouldn't happen): keep it on this phone only
+            add(c, new Report(garage, floor, type, myUserId(c), now));
+            return;
+        }
+        ensureStarted();
+        // show it right away; the live listener replaces this with the confirmed list a moment later
+        List<Report> mine = new ArrayList<>(cloud);
+        for (int i = mine.size() - 1; i >= 0; i--) {
+            Report old = mine.get(i);
+            if (old.garage.equals(garage) && old.floor == floor && old.user.equals(u.getUid())) mine.remove(i);
+        }
+        mine.add(new Report(garage, floor, type, u.getUid(), now));
+        cloud = mine;
+        java.util.Map<String, Object> data = new HashMap<>();
+        data.put("garage", garage);
+        data.put("floor", floor);
+        data.put("type", type.name());
+        data.put("userId", u.getUid());
+        data.put("time", now);
+        // one document per person per garage + floor, so a new report replaces their old one
+        String id = (garage + "_" + floor + "_" + u.getUid()).replace("/", "-");
+        FirebaseFirestore.getInstance().collection("reports").document(id).set(data);
     }
 
     public static void addDemoReports(Context c, String garage, int floor, Type type, int count) {
@@ -82,69 +162,40 @@ public final class ReportStore {
         }
     }
 
+    /** Clears the on-phone demo reports and deletes this person's own shared reports. */
     public static void clearAll(Context c) {
-        clearCache();
-        db(c).delete(UserDbHelper.REPORTS, null, null);
+        prefs(c).edit().remove(KEY_REPORTS).apply();
+        FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+        if (u == null) return;
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("reports").whereEqualTo("userId", u.getUid()).get().addOnSuccessListener(q -> {
+            for (DocumentSnapshot d : q.getDocuments()) d.getReference().delete();
+        });
     }
 
-    /** Saves a report in the reports table, replacing this user's earlier one for the same garage + floor. */
     private static void add(Context c, Report r) {
-        clearCache();   // a new report changes the summaries
-        SQLiteDatabase db = db(c);
-        db.beginTransaction();
-        try {
-            // tidy up: drop reports older than KEEP_MS
-            db.delete(UserDbHelper.REPORTS, UserDbHelper.R_TIME + " < ?",
-                    new String[]{String.valueOf(System.currentTimeMillis() - KEEP_MS)});
-            db.delete(UserDbHelper.REPORTS,
-                    UserDbHelper.R_GARAGE + " = ? AND " + UserDbHelper.R_FLOOR + " = ? AND "
-                            + UserDbHelper.R_USER + " = ?",
-                    new String[]{r.garage, String.valueOf(r.floor), r.user});
-            ContentValues v = new ContentValues();
-            v.put(UserDbHelper.R_GARAGE, r.garage);
-            v.put(UserDbHelper.R_FLOOR, r.floor);
-            v.put(UserDbHelper.R_TYPE, r.type.name());
-            v.put(UserDbHelper.R_USER, r.user);
-            v.put(UserDbHelper.R_TIME, r.time);
-            db.insert(UserDbHelper.REPORTS, null, v);
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
+        List<Report> all = load(c);
+        // one report per user per garage + floor
+        for (int i = all.size() - 1; i >= 0; i--) {
+            Report old = all.get(i);
+            if (old.garage.equals(r.garage) && old.floor == r.floor && old.user.equals(r.user)) all.remove(i);
         }
+        all.add(r);
+        store(c, all);
     }
 
     public static Summary summary(Context c, String garage) {
         return summary(c, garage, 0);
     }
 
-    // Summaries are remembered for a short time so redrawing the list doesn't hit the
-    // database hundreds of times (that froze the screen). Cleared whenever a report is saved.
-    private static final long CACHE_MS = 30_000;
-    private static final Map<String, Summary> summaryCache = new HashMap<>();
-    private static final Map<String, Long> summaryCacheTime = new HashMap<>();
-
     public static Summary summary(Context c, String garage, int floor) {
-        String key = garage + "#" + floor;
-        Long cachedAt = summaryCacheTime.get(key);
-        if (cachedAt != null && System.currentTimeMillis() - cachedAt < CACHE_MS) {
-            return summaryCache.get(key);
-        }
-        Summary fresh = computeSummary(c, garage, floor);
-        summaryCache.put(key, fresh);
-        summaryCacheTime.put(key, System.currentTimeMillis());
-        return fresh;
-    }
-
-    private static void clearCache() {
-        summaryCache.clear();
-        summaryCacheTime.clear();
-    }
-
-    private static Summary computeSummary(Context c, String garage, int floor) {
         long now = System.currentTimeMillis();
 
         Map<String, Report> byUser = new HashMap<>();
-        for (Report r : load(c, garage, floor)) {
+        ensureStarted();
+        List<Report> everything = load(c);
+        everything.addAll(cloud);
+        for (Report r : everything) {
             if (!r.garage.equals(garage) || r.floor != floor || now - r.time > WINDOW_MS) continue;
             Report prev = byUser.get(r.user);
             if (prev == null || r.time > prev.time) byUser.put(r.user, r);
@@ -186,37 +237,41 @@ public final class ReportStore {
                 DateUtils.FORMAT_ABBREV_RELATIVE).toString();
     }
 
-    /** Recent reports for one garage + floor from the reports table (read only - this runs often). */
-    private static List<Report> load(Context c, String garage, int floor) {
+    private static List<Report> load(Context c) {
         List<Report> out = new ArrayList<>();
         long now = System.currentTimeMillis();
-        SQLiteDatabase db = db(c);
-
-        try (Cursor cur = db.query(UserDbHelper.REPORTS,
-                new String[]{UserDbHelper.R_TYPE, UserDbHelper.R_USER, UserDbHelper.R_TIME},
-                UserDbHelper.R_GARAGE + " = ? AND " + UserDbHelper.R_FLOOR + " = ? AND "
-                        + UserDbHelper.R_TIME + " >= ?",
-                new String[]{garage, String.valueOf(floor), String.valueOf(now - WINDOW_MS)},
-                null, null, null)) {
-            while (cur.moveToNext()) {
-                try {
-                    out.add(new Report(garage, floor, Type.valueOf(cur.getString(0)),
-                            cur.getString(1), cur.getLong(2)));
-                } catch (IllegalArgumentException ignored) { }   // unknown type name
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(KEY_REPORTS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                long time = o.getLong("time");
+                if (now - time > KEEP_MS) continue;   // too old
+                out.add(new Report(o.getString("garage"), o.optInt("floor", 0),
+                        Type.valueOf(o.getString("type")), o.getString("user"), time));
             }
-        }
+        } catch (Exception e) { }
         return out;
     }
 
-    private static SQLiteDatabase db(Context c) {
-        return UserRepository.get(c).dbHelper().getWritableDatabase();
+    private static void store(Context c, List<Report> reports) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (Report r : reports) {
+                JSONObject o = new JSONObject();
+                o.put("garage", r.garage);
+                o.put("floor", r.floor);
+                o.put("type", r.type.name());
+                o.put("user", r.user);
+                o.put("time", r.time);
+                arr.put(o);
+            }
+        } catch (Exception ignored) { }
+        prefs(c).edit().putString(KEY_REPORTS, arr.toString()).apply();
     }
 
-    /** Who is reporting: the signed-in account ("user-12"), or a random guest ID if nobody is signed in. */
     public static String myUserId(Context c) {
-        User user = UserRepository.get(c).currentUser();
-        if (user != null) return "user-" + user.id;
-
+        FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+        if (u != null) return u.getUid();
         SharedPreferences p = prefs(c);
         String id = p.getString(KEY_USER, null);
         if (id == null) {

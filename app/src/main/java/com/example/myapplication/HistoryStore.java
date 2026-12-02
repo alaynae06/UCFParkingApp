@@ -63,20 +63,20 @@ public final class HistoryStore {
         SQLiteDatabase db = db(c);
         db.beginTransaction();
         try {
-            db.delete(UserDbHelper.HISTORY, UserDbHelper.H_TIME + " < ?",
+            db.delete(HistoryDbHelper.HISTORY, HistoryDbHelper.H_TIME + " < ?",
                     new String[]{String.valueOf(now - KEEP_MS)});
 
             for (Map.Entry<String, GarageApi.Live> e : latest.entrySet()) {
                 if (lastSaved(db, e.getKey()) > now - SAVE_EVERY_MS) continue;
                 ContentValues v = new ContentValues();
-                v.put(UserDbHelper.H_GARAGE, e.getKey());
-                v.put(UserDbHelper.H_PERCENT, e.getValue().percentFull);
-                v.put(UserDbHelper.H_LEFT, e.getValue().spacesLeft);
-                v.put(UserDbHelper.H_TIME, now);
-                v.put(UserDbHelper.H_DAY, dayKey);
-                v.put(UserDbHelper.H_WEEKDAY, cal.get(Calendar.DAY_OF_WEEK));
-                v.put(UserDbHelper.H_HOUR, cal.get(Calendar.HOUR_OF_DAY));
-                db.insert(UserDbHelper.HISTORY, null, v);
+                v.put(HistoryDbHelper.H_GARAGE, e.getKey());
+                v.put(HistoryDbHelper.H_PERCENT, e.getValue().percentFull);
+                v.put(HistoryDbHelper.H_LEFT, e.getValue().spacesLeft);
+                v.put(HistoryDbHelper.H_TIME, now);
+                v.put(HistoryDbHelper.H_DAY, dayKey);
+                v.put(HistoryDbHelper.H_WEEKDAY, cal.get(Calendar.DAY_OF_WEEK));
+                v.put(HistoryDbHelper.H_HOUR, cal.get(Calendar.HOUR_OF_DAY));
+                db.insert(HistoryDbHelper.HISTORY, null, v);
             }
             db.setTransactionSuccessful();
         } finally {
@@ -85,8 +85,8 @@ public final class HistoryStore {
     }
 
     private static long lastSaved(SQLiteDatabase db, String garage) {
-        try (Cursor cur = db.query(UserDbHelper.HISTORY, new String[]{"MAX(" + UserDbHelper.H_TIME + ")"},
-                UserDbHelper.H_GARAGE + " = ?", new String[]{garage}, null, null, null)) {
+        try (Cursor cur = db.query(HistoryDbHelper.HISTORY, new String[]{"MAX(" + HistoryDbHelper.H_TIME + ")"},
+                HistoryDbHelper.H_GARAGE + " = ?", new String[]{garage}, null, null, null)) {
             return cur.moveToFirst() && !cur.isNull(0) ? cur.getLong(0) : 0;
         }
     }
@@ -133,23 +133,23 @@ public final class HistoryStore {
         BusyTimes out = new BusyTimes();
         for (int i = 0; i < HOURS; i++) out.percent[i] = -1;
 
-        String where = UserDbHelper.H_GARAGE + " = ?"
-                + (weekday > 0 ? " AND " + UserDbHelper.H_WEEKDAY + " = ?" : "");
+        String where = HistoryDbHelper.H_GARAGE + " = ?"
+                + (weekday > 0 ? " AND " + HistoryDbHelper.H_WEEKDAY + " = ?" : "");
         String[] args = weekday > 0
                 ? new String[]{garage, String.valueOf(weekday)}
                 : new String[]{garage};
 
         SQLiteDatabase db = db(c);
-        try (Cursor cur = db.query(UserDbHelper.HISTORY,
-                new String[]{UserDbHelper.H_HOUR, "AVG(" + UserDbHelper.H_PERCENT + ")"},
-                where, args, UserDbHelper.H_HOUR, null, null)) {
+        try (Cursor cur = db.query(HistoryDbHelper.HISTORY,
+                new String[]{HistoryDbHelper.H_HOUR, "AVG(" + HistoryDbHelper.H_PERCENT + ")"},
+                where, args, HistoryDbHelper.H_HOUR, null, null)) {
             while (cur.moveToNext()) {
                 int i = cur.getInt(0) - FIRST_HOUR;
                 if (i >= 0 && i < HOURS) out.percent[i] = cur.getDouble(1);
             }
         }
-        try (Cursor cur = db.query(UserDbHelper.HISTORY,
-                new String[]{"COUNT(DISTINCT " + UserDbHelper.H_DAY + ")"},
+        try (Cursor cur = db.query(HistoryDbHelper.HISTORY,
+                new String[]{"COUNT(DISTINCT " + HistoryDbHelper.H_DAY + ")"},
                 where, args, null, null, null)) {
             if (cur.moveToFirst()) out.days = cur.getInt(0);
         }
@@ -175,11 +175,11 @@ public final class HistoryStore {
 
     private static double computeFillRate(Context c, String garage) {
         long now = System.currentTimeMillis();
-        try (Cursor cur = db(c).query(UserDbHelper.HISTORY,
-                new String[]{UserDbHelper.H_PERCENT, UserDbHelper.H_TIME},
-                UserDbHelper.H_GARAGE + " = ? AND " + UserDbHelper.H_TIME + " >= ?",
+        try (Cursor cur = db(c).query(HistoryDbHelper.HISTORY,
+                new String[]{HistoryDbHelper.H_PERCENT, HistoryDbHelper.H_TIME},
+                HistoryDbHelper.H_GARAGE + " = ? AND " + HistoryDbHelper.H_TIME + " >= ?",
                 new String[]{garage, String.valueOf(now - 40 * DateUtils.MINUTE_IN_MILLIS)},
-                null, null, UserDbHelper.H_TIME + " ASC")) {
+                null, null, HistoryDbHelper.H_TIME + " ASC")) {
             if (!cur.moveToFirst()) return 0;
             double firstPct = cur.getDouble(0);
             long firstTime = cur.getLong(1);
@@ -195,6 +195,6 @@ public final class HistoryStore {
     }
 
     private static SQLiteDatabase db(Context c) {
-        return UserRepository.get(c).dbHelper().getWritableDatabase();
+        return HistoryDbHelper.get(c).getWritableDatabase();
     }
 }

@@ -9,6 +9,7 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+/** Onboarding step 2 of 2: permit type. Finishing (or skipping) opens the map. */
 public class OnboardingPermitActivity extends AppCompatActivity {
 
     private static final User.Permit[] PERMITS = {
@@ -17,7 +18,7 @@ public class OnboardingPermitActivity extends AppCompatActivity {
 
     private final View[] options = new View[PERMITS.length];
     private final TextView[] checks = new TextView[PERMITS.length];
-    private User.Permit selected = User.Permit.COMMUTER;
+    private User.Permit selected = User.Permit.COMMUTER; // matches the design's default
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,7 +51,7 @@ public class OnboardingPermitActivity extends AppCompatActivity {
         select(selected);
 
         findViewById(R.id.btn_continue).setOnClickListener(v -> {
-            users.setPermit(user.id, selected);
+            users.setPermit(selected);
             goToMap();
         });
         findViewById(R.id.btn_skip).setOnClickListener(v -> goToMap());

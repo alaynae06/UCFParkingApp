@@ -44,6 +44,13 @@
         <activity
             android:name=".MapHomeActivity"
             android:exported="false" />
+        <activity
+            android:name=".ForumActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AlertsActivity"
+            android:exported="false" />
 
         <activity
             android:name=".GarageDetailActivity"

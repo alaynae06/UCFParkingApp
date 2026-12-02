@@ -53,6 +53,38 @@
                     android:tint="@color/ucf_ink" />
             </LinearLayout>
 
+            <!-- search box (hidden until the search button is tapped) -->
+            <LinearLayout
+                android:id="@+id/search_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/input_search"
+                    style="@style/Ucf.Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="Search posts, garages, tips…"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1" />
+
+                <ImageView
+                    android:id="@+id/btn_search_close"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_pill_outline"
+                    android:contentDescription="Close search"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/ucf_ink" />
+            </LinearLayout>
+
             <!-- filters -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -95,6 +127,13 @@
                         android:background="@drawable/bg_pill_outline"
                         android:elevation="0dp"
                         android:text="Tips" />
+
+                    <TextView
+                        android:id="@+id/chip_questions"
+                        style="@style/Ucf.Chip"
+                        android:background="@drawable/bg_pill_outline"
+                        android:elevation="0dp"
+                        android:text="Questions" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -115,6 +154,7 @@
                     android:background="@drawable/bg_pill"
                     android:backgroundTint="@color/ucf_gold_soft"
                     android:gravity="center"
+                    android:id="@+id/composer_avatar"
                     android:text="KN"
                     android:textColor="@color/ucf_ink"
                     android:textSize="11sp"
@@ -127,338 +167,23 @@
                     android:layout_weight="1"
                     android:text="Share a tip or garage update…"
                     android:textSize="14sp" />
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginEnd="8dp"
-                    android:contentDescription="Add photo"
-                    android:src="@drawable/ic_image"
-                    android:tint="@color/ucf_ink_2" />
             </LinearLayout>
 
-            <!-- feed -->
-            <!-- example posts -->
+            <!-- feed: posts are inflated from item_post.xml -->
             <LinearLayout
+                android:id="@+id/feed"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_box"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:orientation="vertical" />
 
-                <!-- author row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_pill"
-                        android:backgroundTint="@color/ucf_ink"
-                        android:gravity="center"
-                        android:text="MR"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Maya R."
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:text="Commuter · 12 min ago"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <TextView
-                        style="@style/Ucf.Tag"
-                        android:backgroundTint="@color/ucf_red_soft"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Garage C"
-                        android:textColor="@color/ucf_red"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- post text -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:lineSpacingExtra="3dp"
-                    android:text="Garage C was full by 9:15 today. Top floors of Garage I still had plenty at 9:30, worth the extra walk."
-                    android:textColor="@color/ucf_ink"
-                    android:textSize="14sp" />
-
-                <!-- upvotes, comments, menu -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:contentDescription="Upvote"
-                        android:src="@drawable/ic_upvote"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_marginStart="6dp"
-                        android:text="42"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:layout_marginStart="20dp"
-                        android:contentDescription="Comments"
-                        android:src="@drawable/ic_comment"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_width="0dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:text="8"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="More"
-                        android:src="@drawable/ic_more"
-                        android:tint="@color/ucf_ink_2" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
+            <TextView
+                android:id="@+id/txt_empty"
+                style="@style/Ucf.Subtitle"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_box"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_pill"
-                        android:backgroundTint="@color/ucf_faculty"
-                        android:gravity="center"
-                        android:text="DT"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Devon T."
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:text="Faculty · 1 hr ago"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <TextView
-                        style="@style/Ucf.Tag"
-                        android:backgroundTint="@color/ucf_green_soft"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Tip"
-                        android:textColor="@color/ucf_green"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:lineSpacingExtra="3dp"
-                    android:text="The surface lots by the arena clear out right after the 10:30 classes let out. Found a spot there four days in a row."
-                    android:textColor="@color/ucf_ink"
-                    android:textSize="14sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:contentDescription="Upvote"
-                        android:src="@drawable/ic_upvote"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_marginStart="6dp"
-                        android:text="31"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:layout_marginStart="20dp"
-                        android:contentDescription="Comments"
-                        android:src="@drawable/ic_comment"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_width="0dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:text="5"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="More"
-                        android:src="@drawable/ic_more"
-                        android:tint="@color/ucf_ink_2" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_box"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_pill"
-                        android:backgroundTint="@color/ucf_grey"
-                        android:gravity="center"
-                        android:text="JL"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/Ucf.BodyBold"
-                            android:text="Jess L."
-                            android:textStyle="normal" />
-
-                        <TextView
-                            style="@style/Ucf.Caption"
-                            android:text="Resident · 3 hr ago"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <TextView
-                        style="@style/Ucf.Tag"
-                        android:backgroundTint="@color/ucf_gold_soft"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Question"
-                        android:textColor="@color/ucf_faculty"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:lineSpacingExtra="3dp"
-                    android:text="Does anyone know if Garage H closes early on Saturday for the home game?"
-                    android:textColor="@color/ucf_ink"
-                    android:textSize="14sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:contentDescription="Upvote"
-                        android:src="@drawable/ic_upvote"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_marginStart="6dp"
-                        android:text="12"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:layout_marginStart="20dp"
-                        android:contentDescription="Comments"
-                        android:src="@drawable/ic_comment"
-                        android:tint="@color/ucf_ink_2" />
-
-                    <TextView
-                        style="@style/Ucf.Caption"
-                        android:layout_width="0dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:text="14"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="More"
-                        android:src="@drawable/ic_more"
-                        android:tint="@color/ucf_ink_2" />
-                </LinearLayout>
-            </LinearLayout>
+                android:layout_marginTop="32dp"
+                android:gravity="center"
+                android:text="No posts yet. Be the first to share a tip."
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 

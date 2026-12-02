@@ -7,6 +7,7 @@ import android.widget.EditText;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+/** Onboarding step 1 of 2: preferred name. */
 public class OnboardingNameActivity extends AppCompatActivity {
 
     @Override
@@ -14,7 +15,7 @@ public class OnboardingNameActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         UserRepository users = UserRepository.get(this);
         User user = users.currentUser();
-        if (user == null) {
+        if (user == null) { // signed out somehow: back to the start
             startActivity(new Intent(this, LoginActivity.class));
             finish();
             return;
@@ -31,7 +32,7 @@ public class OnboardingNameActivity extends AppCompatActivity {
                 input.setError("Enter a name, or tap \"I’ll do this later\"");
                 return;
             }
-            users.setPreferredName(user.id, name);
+            users.setPreferredName(name);
             next();
         });
         findViewById(R.id.btn_skip).setOnClickListener(v -> next());

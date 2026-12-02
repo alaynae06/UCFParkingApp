@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sheet"
+    android:orientation="vertical"
+    android:paddingHorizontal="18dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="20dp">
+
+    <!-- grab handle -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_pill"
+        android:backgroundTint="@color/ucf_track" />
+
+    <TextView
+        android:id="@+id/txt_comments_title"
+        style="@style/Ucf.Title"
+        android:layout_marginTop="16dp"
+        android:text="Comments"
+        android:textSize="22sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="280dp"
+        android:layout_marginTop="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/comment_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/txt_no_comments"
+                style="@style/Ucf.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_marginTop="40dp"
+                android:gravity="center"
+                android:text="No comments yet. Start the conversation."
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- post anonymously -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/Ucf.BodyBold"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="Comment anonymously"
+            android:textStyle="normal" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_comment_anonymous"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:thumbTint="@color/switch_thumb"
+            app:trackDecorationTint="@android:color/transparent"
+            app:trackTint="@color/switch_track" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/input_comment"
+            style="@style/Ucf.Input"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:hint="Add a comment…"
+            android:inputType="textCapSentences"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/btn_send_comment"
+            style="@style/Ucf.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="50dp"
+            android:layout_marginStart="8dp"
+            android:paddingHorizontal="20dp"
+            android:text="Send" />
+    </LinearLayout>
+</LinearLayout>

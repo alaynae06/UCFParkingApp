@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 /**
  * Profile screen.
  *
- * Reads and updates the signed-in user through Salma's UserRepository (SQLite + saved session):
+ * Reads and updates the signed-in user through UserRepository (Firebase):
  *   - shows name, email, permit, member-since and last sign-in
  *   - "Edit" name -> dialog with validation, Snackbar with Undo
  *   - "Change" permit -> single-choice dialog, Snackbar confirmation
@@ -150,7 +150,7 @@ public class ProfileActivity extends AppCompatActivity {
 
     /** Re-reads the user from the database (after a change) and refreshes the screen. */
     private void reload() {
-        user = users.getById(user.id);
+        user = users.currentUser();
         if (user == null) {
             goToLanding();
             return;
@@ -218,12 +218,12 @@ public class ProfileActivity extends AppCompatActivity {
         }
 
         String oldName = user.preferredName;
-        users.setPreferredName(user.id, name);
+        users.setPreferredName(name);
         reload();
 
         Snackbar.make(findViewById(android.R.id.content), "Name updated to " + name, Snackbar.LENGTH_LONG)
                 .setAction("Undo", v -> {
-                    users.setPreferredName(user.id, oldName);
+                    users.setPreferredName(oldName);
                     reload();
                 })
                 .show();
@@ -267,7 +267,7 @@ public class ProfileActivity extends AppCompatActivity {
         if (chosen == user.permit) {
             return;   // same as before
         }
-        users.setPermit(user.id, chosen);
+        users.setPermit(chosen);
         reload();
         Snackbar.make(findViewById(android.R.id.content),
                 "Permit set to " + permitLabel(chosen), Snackbar.LENGTH_SHORT).show();
@@ -281,7 +281,7 @@ public class ProfileActivity extends AppCompatActivity {
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Log out?")
                 .setMessage("You'll need your UCF email and password to sign back in. "
-                        + "Your name and permit stay saved on this phone.")
+                        + "Your name and permit stay saved to your account.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Log out", (d, which) -> {
                     users.logout();
@@ -294,19 +294,50 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void confirmDelete() {
+        // Firebase only deletes an account that has signed in recently, so ask for the password again.
+        final EditText password = new EditText(this);
+        password.setHint("Enter your password to confirm");
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        FrameLayout box = new FrameLayout(this);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(password);
+
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Delete account?")
                 .setMessage("This permanently removes " + user.email
-                        + " and its saved name and permit from this phone. This can't be undone.")
+                        + ", your forum posts and your saved name and permit. This can't be undone.")
+                .setView(box)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete", (d, which) -> {
-                    users.deleteAccount(user.id);
-                    Toast.makeText(getApplicationContext(), "Account deleted", Toast.LENGTH_SHORT).show();
-                    goToLanding();
-                })
+                .setPositiveButton("Delete", (d, which) -> deleteAccount(password.getText().toString()))
                 .create();
         track(dialog, DIALOG_DELETE);
         dialog.show();
+    }
+
+    private void deleteAccount(String pw) {
+        final String id = user.id;
+        final android.content.Context app = getApplicationContext();
+        users.verifyPassword(pw, ok -> {
+            if (!ok) {
+                Toast.makeText(app, "Wrong password. Nothing was deleted.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            // remove what this person shared while they can still be identified
+            ReportStore.clearAll(app);
+            ForumRepository.get(app).deleteAllBy(id, () -> {
+                AlertPrefs.forUser(app, id).clearAll();
+                users.deleteAccount(deleted -> {
+                    if (deleted) {
+                        Toast.makeText(app, "Account deleted", Toast.LENGTH_SHORT).show();
+                        goToLanding();
+                    } else {
+                        Toast.makeText(app, "Couldn't delete the account. Check your connection and try again.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+        });
     }
 
     // ------------------------------------------------------------------
@@ -320,14 +351,15 @@ public class ProfileActivity extends AppCompatActivity {
             startActivity(map);
             finish();
         });
-        // TODO (Salma): open ForumActivity / AlertsActivity here once they exist.
-        findViewById(R.id.nav_forum).setOnClickListener(v -> comingSoon("Forum"));
-        findViewById(R.id.nav_alerts).setOnClickListener(v -> comingSoon("Alerts"));
+        findViewById(R.id.nav_forum).setOnClickListener(v -> {
+            startActivity(new Intent(this, ForumActivity.class));
+            finish();
+        });
+        findViewById(R.id.nav_alerts).setOnClickListener(v -> {
+            startActivity(new Intent(this, AlertsActivity.class));
+            finish();
+        });
         // nav_profile: already here
-    }
-
-    private void comingSoon(String name) {
-        Toast.makeText(this, name + " coming soon", Toast.LENGTH_SHORT).show();
     }
 
     private void goToLanding() {
@@ -399,4 +431,3 @@ public class ProfileActivity extends AppCompatActivity {
         }
     }
 }
-

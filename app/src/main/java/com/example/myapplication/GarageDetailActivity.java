@@ -14,6 +14,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -67,6 +68,34 @@ public class GarageDetailActivity extends AppCompatActivity {
         setUpTopBar();
         setUpTabs();
         setUpActionBar();
+
+        // after a rotation: same tab, and reopen the floor report menu if it was open
+        if (savedInstanceState != null) {
+            selectTab(savedInstanceState.getBoolean(KEY_FLOORS_TAB, false));
+            int floor = savedInstanceState.getInt(KEY_FLOOR_DIALOG, 0);
+            if (floor > 0) showFloorReportDialog(floor);
+        }
+    }
+
+    // ----- rotation -----
+    private static final String KEY_FLOORS_TAB = "floors_tab";
+    private static final String KEY_FLOOR_DIALOG = "floor_dialog";
+    private boolean floorsTabSelected = false;
+    private androidx.appcompat.app.AlertDialog floorDialog;   // open floor report menu, if any
+    private int floorDialogFloor = 0;
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(KEY_FLOORS_TAB, floorsTabSelected);
+        boolean open = floorDialog != null && floorDialog.isShowing();
+        out.putInt(KEY_FLOOR_DIALOG, open ? floorDialogFloor : 0);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (floorDialog != null) floorDialog.dismiss();   // avoid a leaked window on rotation
+        super.onDestroy();
     }
 
     @Override
@@ -158,6 +187,7 @@ public class GarageDetailActivity extends AppCompatActivity {
     }
 
     private void selectTab(boolean floors) {
+        floorsTabSelected = floors;
         sectionOverview.setVisibility(floors ? View.GONE : View.VISIBLE);
         sectionFloors.setVisibility(floors ? View.VISIBLE : View.GONE);
         styleTab(tabOverview, !floors);
@@ -526,7 +556,8 @@ public class GarageDetailActivity extends AppCompatActivity {
                 ReportStore.Type.FILLING,
                 ReportStore.Type.FULL
         };
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        floorDialogFloor = floor;
+        floorDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(garage.name + " · " + garage.floorName(floor))
                 .setItems(choices, (d, which) -> {
                     ReportStore.save(this, garage.code, floor, types[which]);

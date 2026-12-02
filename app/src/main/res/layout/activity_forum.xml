@@ -53,6 +53,38 @@
                     android:tint="@color/ucf_ink" />
             </LinearLayout>
 
+            <!-- search box (hidden until the search button is tapped) -->
+            <LinearLayout
+                android:id="@+id/search_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/input_search"
+                    style="@style/Ucf.Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="Search posts, garages, tips…"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1" />
+
+                <ImageView
+                    android:id="@+id/btn_search_close"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_pill_outline"
+                    android:contentDescription="Close search"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/ucf_ink" />
+            </LinearLayout>
+
             <!-- filters -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -95,6 +127,13 @@
                         android:background="@drawable/bg_pill_outline"
                         android:elevation="0dp"
                         android:text="Tips" />
+
+                    <TextView
+                        android:id="@+id/chip_questions"
+                        style="@style/Ucf.Chip"
+                        android:background="@drawable/bg_pill_outline"
+                        android:elevation="0dp"
+                        android:text="Questions" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -128,14 +167,6 @@
                     android:layout_weight="1"
                     android:text="Share a tip or garage update…"
                     android:textSize="14sp" />
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginEnd="8dp"
-                    android:contentDescription="Add photo"
-                    android:src="@drawable/ic_image"
-                    android:tint="@color/ucf_ink_2" />
             </LinearLayout>
 
             <!-- feed: posts are inflated from item_post.xml -->

@@ -1,7 +1,9 @@
 package com.example.myapplication;
 
+/** The signed-in person: their Firebase account plus profile details. Never carries the password. */
 public final class User {
 
+    /** Matches the choices on the permit onboarding screen. */
     public enum Permit {
         COMMUTER, RESIDENT, FACULTY, NONE;
 
@@ -15,14 +17,14 @@ public final class User {
         }
     }
 
-    public final long id;
+    public final String id;            // Firebase uid
     public final String email;
     public final String preferredName; // may be null until onboarding step 1
     public final Permit permit;        // may be null until onboarding step 2
     public final long createdAt;
     public final long lastLoginAt;
 
-    User(long id, String email, String preferredName, Permit permit, long createdAt, long lastLoginAt) {
+    User(String id, String email, String preferredName, Permit permit, long createdAt, long lastLoginAt) {
         this.id = id;
         this.email = email;
         this.preferredName = preferredName;

@@ -10,6 +10,25 @@ public final class ForumText {
 
     private ForumText() { }
 
+    /**
+     * Search: true if every word in {@code query} appears somewhere in the given fields, ignoring
+     * capitals. An empty query matches everything.
+     */
+    public static boolean matchesSearch(String query, String... fields) {
+        if (query == null) return true;
+        String q = query.trim().toLowerCase(Locale.US);
+        if (q.isEmpty()) return true;
+        StringBuilder all = new StringBuilder();
+        for (String f : fields) {
+            if (f != null) all.append(f.toLowerCase(Locale.US)).append(' ');
+        }
+        String haystack = all.toString();
+        for (String term : q.split("\\s+")) {
+            if (!haystack.contains(term)) return false;
+        }
+        return true;
+    }
+
     /** "Maya Rivera" -> "MR", "maya" -> "MA", "" -> "?" */
     public static String initials(String name) {
         if (name == null) return "?";

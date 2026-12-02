@@ -2,12 +2,11 @@ package com.example.myapplication;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.widget.Toast;
 
-/** Click handling for the shared bottom bar (include_bottom_nav_*.xml) on Map, Forum and Alerts. */
+/** Click handling for the shared bottom bar (include_bottom_nav_*.xml) on Map, Forum, Alerts and Profile. */
 final class BottomNav {
 
-    enum Tab { MAP, FORUM, ALERTS }
+    enum Tab { MAP, FORUM, ALERTS, PROFILE }
 
     private BottomNav() { }
 
@@ -22,15 +21,19 @@ final class BottomNav {
         });
         activity.findViewById(R.id.nav_forum).setOnClickListener(v -> switchTo(activity, current, Tab.FORUM));
         activity.findViewById(R.id.nav_alerts).setOnClickListener(v -> switchTo(activity, current, Tab.ALERTS));
-        activity.findViewById(R.id.nav_profile).setOnClickListener(v ->
-                Toast.makeText(activity, "Profile coming soon", Toast.LENGTH_SHORT).show());
+        activity.findViewById(R.id.nav_profile).setOnClickListener(v -> switchTo(activity, current, Tab.PROFILE));
     }
 
     private static void switchTo(Activity activity, Tab current, Tab target) {
         if (current == target) return;
-        Class<?> cls = target == Tab.FORUM ? ForumActivity.class : AlertsActivity.class;
+        Class<?> cls;
+        switch (target) {
+            case FORUM: cls = ForumActivity.class; break;
+            case ALERTS: cls = AlertsActivity.class; break;
+            default: cls = ProfileActivity.class;
+        }
         activity.startActivity(new Intent(activity, cls));
-        // Forum <-> Alerts replace each other; Back from either one returns to the map.
+        // Forum, Alerts and Profile replace each other; Back from any of them returns to the map.
         if (current != Tab.MAP) activity.finish();
     }
 }

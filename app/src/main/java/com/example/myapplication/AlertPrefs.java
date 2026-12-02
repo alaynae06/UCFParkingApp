@@ -43,9 +43,19 @@ public final class AlertPrefs {
         this.sp = sp;
     }
 
-    public static AlertPrefs forUser(Context context, long userId) {
+    public static AlertPrefs forUser(Context context, String userId) {
         return new AlertPrefs(context.getApplicationContext()
                 .getSharedPreferences("alerts_user_" + userId, Context.MODE_PRIVATE));
+    }
+
+    /** How many garages this user follows. */
+    public int followedCount() {
+        return sp.getStringSet(KEY_FOLLOWED, new HashSet<>()).size();
+    }
+
+    /** Wipes all of this user's alert settings and history (used when an account is deleted). */
+    public void clearAll() {
+        sp.edit().clear().apply();
     }
 
     // ---- followed garages ----

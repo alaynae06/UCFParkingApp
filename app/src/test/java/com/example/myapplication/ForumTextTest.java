@@ -1,7 +1,9 @@
 package com.example.myapplication;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -42,5 +44,16 @@ public class ForumTextTest {
         assertEquals("ab123456", ForumText.nameFromEmail("ab123456@ucf.edu"));
         assertEquals("Knight", ForumText.nameFromEmail(null));
         assertEquals("Knight", ForumText.nameFromEmail("@ucf.edu"));
+    }
+
+    @Test
+    public void searchMatchesWordsAnywhere() {
+        assertTrue(ForumText.matchesSearch("", "anything"));
+        assertTrue(ForumText.matchesSearch(null, "anything"));
+        assertTrue(ForumText.matchesSearch("LIBRA", "Parked on level 3", "Libra Garage Libra"));
+        assertTrue(ForumText.matchesSearch("level full", "Level 3 is full by 9", null, "Tip"));
+        assertFalse(ForumText.matchesSearch("level empty", "Level 3 is full by 9"));
+        assertFalse(ForumText.matchesSearch("zzz", "a", null, ""));
+        assertTrue(ForumText.matchesSearch("  maya  ", "x", "Maya Rivera"));
     }
 }

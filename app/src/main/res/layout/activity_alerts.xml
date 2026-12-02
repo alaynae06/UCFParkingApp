@@ -142,20 +142,10 @@
                     android:orientation="horizontal"
                     android:paddingVertical="10dp">
 
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:gravity="center"
-                        android:text="⊖"
-                        android:textColor="@color/ucf_ink"
-                        android:textSize="16sp" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="0dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -189,20 +179,10 @@
                     android:orientation="horizontal"
                     android:paddingVertical="10dp">
 
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:gravity="center"
-                        android:text="↗"
-                        android:textColor="@color/ucf_ink"
-                        android:textSize="16sp" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="0dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -242,20 +222,10 @@
                     android:orientation="horizontal"
                     android:paddingVertical="10dp">
 
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:gravity="center"
-                        android:text="🔒"
-                        android:textColor="@color/ucf_ink"
-                        android:textSize="16sp" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="0dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -289,20 +259,10 @@
                     android:orientation="horizontal"
                     android:paddingVertical="10dp">
 
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:gravity="center"
-                        android:text="🔓"
-                        android:textColor="@color/ucf_ink"
-                        android:textSize="16sp" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="0dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -336,20 +296,10 @@
                     android:orientation="horizontal"
                     android:paddingVertical="10dp">
 
-                    <TextView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_box"
-                        android:backgroundTint="@color/ucf_grey_soft"
-                        android:gravity="center"
-                        android:text="↓"
-                        android:textColor="@color/ucf_ink"
-                        android:textSize="16sp" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="0dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 

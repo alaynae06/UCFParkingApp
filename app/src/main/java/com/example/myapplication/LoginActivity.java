@@ -2,21 +2,19 @@ package com.example.myapplication;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
+/**
+ * First screen of the app. Signs in an existing user or creates a new account (Firebase Authentication).
+ * If someone is already signed in, goes straight to the map.
+ */
 public class LoginActivity extends AppCompatActivity {
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final String NETWORK_MESSAGE = "Can’t reach the server. Check your connection and try again.";
 
     private UserRepository users;
     private boolean createMode = false;
@@ -52,12 +50,6 @@ public class LoginActivity extends AppCompatActivity {
         submit.setOnClickListener(v -> submit());
         toggle.setOnClickListener(v -> setMode(!createMode));
         setMode(false);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        worker.shutdownNow();
     }
 
     private void setMode(boolean create) {
@@ -101,47 +93,49 @@ public class LoginActivity extends AppCompatActivity {
 
         showError(null);
         setBusy(true);
-        final boolean creating = createMode;
 
-        worker.execute(() -> {
-            String problem = null;
-            boolean ok = false;
-            if (creating) {
-                UserRepository.RegisterResult r = users.register(e, p);
-                switch (r) {
-                    case OK:
-                        ok = users.login(e, p) != null;
-                        if (!ok) problem = "Account created, but sign-in failed. Try signing in.";
-                        break;
-                    case EMAIL_TAKEN:
-                        problem = "An account with that email already exists. Try signing in.";
-                        break;
-                    case INVALID_EMAIL:
-                        problem = "Enter a valid UCF email.";
-                        break;
-                    default:
-                        problem = "Password must be at least " + AuthValidator.MIN_PASSWORD_LENGTH + " characters.";
-                }
-            } else {
-                ok = users.login(e, p) != null;
-                if (!ok) problem = "Incorrect email or password.";
-            }
-
-            final boolean success = ok;
-            final String msg = problem;
-            main.post(() -> {
+        // Firebase calls the callbacks on the main thread.
+        if (createMode) {
+            users.register(e, p, result -> {
                 if (isFinishing() || isDestroyed()) return;
                 setBusy(false);
-                if (!success) {
-                    showError(msg);
-                } else if (creating) {
-                    startActivity(new Intent(this, OnboardingNameActivity.class));
-                    finish();
-                } else {
-                    goToMap();
+                switch (result) {
+                    case OK:
+                        startActivity(new Intent(this, OnboardingNameActivity.class));
+                        finish();
+                        break;
+                    case EMAIL_TAKEN:
+                        showError("An account with that email already exists. Try signing in.");
+                        break;
+                    case WEAK_PASSWORD:
+                        showError("Password must be at least " + AuthValidator.MIN_PASSWORD_LENGTH + " characters.");
+                        break;
+                    case NETWORK_ERROR:
+                        showError(NETWORK_MESSAGE);
+                        break;
+                    default:
+                        showError("Enter a valid UCF email.");
                 }
             });
-        });
+        } else {
+            users.login(e, p, result -> {
+                if (isFinishing() || isDestroyed()) return;
+                setBusy(false);
+                switch (result) {
+                    case OK:
+                        goToMap();
+                        break;
+                    case NETWORK_ERROR:
+                        showError(NETWORK_MESSAGE);
+                        break;
+                    case INVALID_EMAIL:
+                        showError("Enter a valid UCF email.");
+                        break;
+                    default:
+                        showError("Incorrect email or password.");
+                }
+            });
+        }
     }
 
     private void setBusy(boolean b) {

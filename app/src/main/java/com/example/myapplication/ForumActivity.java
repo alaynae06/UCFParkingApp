@@ -1,5 +1,6 @@
 package com.example.myapplication;
 
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -20,8 +21,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.List;
@@ -31,7 +30,8 @@ public class ForumActivity extends AppCompatActivity {
 
     private static final ForumRepository.Filter[] FILTERS = {
             ForumRepository.Filter.LATEST, ForumRepository.Filter.TOP_WEEK,
-            ForumRepository.Filter.REPORTS, ForumRepository.Filter.TIPS
+            ForumRepository.Filter.REPORTS, ForumRepository.Filter.TIPS,
+            ForumRepository.Filter.QUESTIONS
     };
 
     private ForumRepository forum;
@@ -65,18 +65,38 @@ public class ForumActivity extends AppCompatActivity {
                 .setText(ForumText.initials(ForumRepository.displayName(user)));
         findViewById(R.id.composer).setOnClickListener(v -> showNewPost());
         findViewById(R.id.btn_new_post).setOnClickListener(v -> showNewPost());
-        findViewById(R.id.btn_search).setOnClickListener(v ->
-                Toast.makeText(this, "Search coming soon", Toast.LENGTH_SHORT).show());
+        setUpSearch();
 
         chips[0] = findViewById(R.id.chip_latest);
         chips[1] = findViewById(R.id.chip_top);
         chips[2] = findViewById(R.id.chip_reports);
         chips[3] = findViewById(R.id.chip_tips);
+        chips[4] = findViewById(R.id.chip_questions);
         for (int i = 0; i < chips.length; i++) {
             final ForumRepository.Filter f = FILTERS[i];
             chips[i].setOnClickListener(v -> setFilter(f));
         }
         setFilter(filter);
+    }
+
+    private final Runnable onForumChanged = this::load;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (forum == null) return;
+        forum.addListener(onForumChanged); // live updates from other users
+        forum.setErrorListener(msg -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
+        load();
+    }
+
+    @Override
+    protected void onStop() {
+        if (forum != null) {
+            forum.removeListener(onForumChanged);
+            forum.setErrorListener(null);
+        }
+        super.onStop();
     }
 
     private void setFilter(ForumRepository.Filter f) {
@@ -85,15 +105,87 @@ public class ForumActivity extends AppCompatActivity {
         load();
     }
 
+    // ---------- search ----------
+
+    private String query = "";
+    private View searchRow;
+    private EditText searchInput;
+
+    private void setUpSearch() {
+        searchRow = findViewById(R.id.search_row);
+        searchInput = findViewById(R.id.input_search);
+
+        findViewById(R.id.btn_search).setOnClickListener(v -> {
+            if (searchRow.getVisibility() == View.VISIBLE) closeSearch();
+            else openSearch();
+        });
+        findViewById(R.id.btn_search_close).setOnClickListener(v -> closeSearch());
+
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                query = s.toString();
+                load();
+            }
+        });
+        searchInput.setOnEditorActionListener((v, actionId, event) -> {
+            hideKeyboard();
+            return true;
+        });
+    }
+
+    private void openSearch() {
+        searchRow.setVisibility(View.VISIBLE);
+        searchInput.requestFocus();
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showSoftInput(searchInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private void closeSearch() {
+        searchInput.setText(""); // also clears the query and redraws the full feed
+        searchRow.setVisibility(View.GONE);
+        hideKeyboard();
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+    }
+
+    /** "Libra Garage Libra" for a garage code, so searching either the name or the code finds it. */
+    private static String garageText(String code) {
+        if (code == null) return "";
+        for (ParkingSpot s : ParkingData.all()) {
+            if (code.equals(s.code)) return s.name + " " + s.code;
+        }
+        return code;
+    }
+
+    private boolean matchesQuery(ForumRepository.Post p) {
+        return ForumText.matchesSearch(query, p.body, garageText(p.garage),
+                p.isAnonymous() ? "" : p.authorName, p.category.label);
+    }
+
     private void load() {
-        List<ForumRepository.Post> posts = forum.feed(filter, user.id);
+        List<ForumRepository.Post> posts = new java.util.ArrayList<>();
+        for (ForumRepository.Post p : forum.feed(filter, user.id)) {
+            if (matchesQuery(p)) posts.add(p);
+        }
         feed.removeAllViews();
         for (ForumRepository.Post p : posts) feed.addView(bindPost(p));
 
         empty.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
+        if (!query.trim().isEmpty()) {
+            empty.setText("No posts match “" + query.trim() + "”.");
+            return;
+        }
         switch (filter) {
             case REPORTS: empty.setText("No garage updates yet. Share what you see."); break;
             case TIPS: empty.setText("No tips yet. Be the first to share one."); break;
+            case QUESTIONS: empty.setText("No questions yet. Ask the Knights about parking."); break;
             case TOP_WEEK: empty.setText("No posts this week yet."); break;
             default: empty.setText("No posts yet. Be the first to share a tip.");
         }
@@ -147,11 +239,9 @@ public class ForumActivity extends AppCompatActivity {
         bindCounts(row, p);
 
         row.findViewById(R.id.btn_upvote).setOnClickListener(v -> {
-            forum.toggleUpvote(p.id, user.id);
-            ForumRepository.Post fresh = forum.getPost(p.id, user.id);
-            if (fresh == null) load(); else bindCounts(row, fresh);
+            forum.toggleUpvote(p.id, user.id); // the feed redraws when Firestore confirms
         });
-        row.findViewById(R.id.btn_comments).setOnClickListener(v -> showComments(p.id, row));
+        row.findViewById(R.id.btn_comments).setOnClickListener(v -> showComments(p.id));
 
         ImageView more = row.findViewById(R.id.btn_more);
         if (p.mine) {
@@ -182,14 +272,13 @@ public class ForumActivity extends AppCompatActivity {
         ((TextView) row.findViewById(R.id.txt_comments)).setText(String.valueOf(p.comments));
     }
 
-    private void confirmDelete(long postId) {
+    private void confirmDelete(String postId) {
         new AlertDialog.Builder(this)
                 .setTitle("Delete this post?")
                 .setMessage("This also removes its comments and upvotes.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (d, w) -> {
                     forum.deletePost(postId, user.id);
-                    load();
                 })
                 .show();
     }
@@ -197,12 +286,8 @@ public class ForumActivity extends AppCompatActivity {
     // ---------- new post sheet ----------
 
     private void showNewPost() {
-        BottomSheetDialog dialog = new BottomSheetDialog(this);
         View sheet = LayoutInflater.from(this).inflate(R.layout.sheet_new_post, null);
-        dialog.setContentView(sheet);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
+        Dialog dialog = makeSheet(sheet);
 
         final ForumRepository.Category[] category = {ForumRepository.Category.TIP};
         final String[] garage = {null};
@@ -278,8 +363,7 @@ public class ForumActivity extends AppCompatActivity {
                 showError(error, "Pick which garage this update is about.");
                 return;
             }
-            long id = forum.addPost(user, category[0], garage[0], text, anonymous.isChecked());
-            if (id == -1) {
+            if (!forum.addPost(user, category[0], garage[0], text, anonymous.isChecked())) {
                 showError(error, "Couldn’t post. Please try again.");
                 return;
             }
@@ -289,7 +373,28 @@ public class ForumActivity extends AppCompatActivity {
         });
 
         dialog.show();
-        dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+    }
+
+    /**
+     * A sheet that slides up from the bottom: a plain dialog stuck to the bottom edge, full width,
+     * scrollable when the keyboard is up. (Simpler and more predictable than BottomSheetDialog.)
+     */
+    private Dialog makeSheet(View content) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content);
+        dialog.setContentView(scroll);
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setGravity(android.view.Gravity.BOTTOM);
+            w.setDimAmount(0.45f);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        return dialog;
     }
 
     private void showError(TextView view, String message) {
@@ -299,13 +404,9 @@ public class ForumActivity extends AppCompatActivity {
 
     // ---------- comments sheet ----------
 
-    private void showComments(long postId, View row) {
-        BottomSheetDialog dialog = new BottomSheetDialog(this);
+    private void showComments(String postId) {
         View sheet = LayoutInflater.from(this).inflate(R.layout.sheet_comments, null);
-        dialog.setContentView(sheet);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
+        Dialog dialog = makeSheet(sheet);
 
         LinearLayout list = sheet.findViewById(R.id.comment_list);
         TextView none = sheet.findViewById(R.id.txt_no_comments);
@@ -313,12 +414,14 @@ public class ForumActivity extends AppCompatActivity {
         EditText input = sheet.findViewById(R.id.input_comment);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ForumText.MAX_COMMENT_LENGTH)});
 
-        Runnable refresh = () -> {
-            List<ForumRepository.Comment> comments = forum.comments(postId);
+        com.google.firebase.firestore.ListenerRegistration reg = forum.listenComments(postId, comments -> {
             list.removeAllViews();
             for (ForumRepository.Comment c : comments) {
                 View item = LayoutInflater.from(this).inflate(R.layout.item_comment, list, false);
-                ((TextView) item.findViewById(R.id.comment_avatar)).setText(ForumText.initials(c.authorName));
+                TextView avatar = item.findViewById(R.id.comment_avatar);
+                avatar.setText(c.anonymous ? "?" : ForumText.initials(c.authorName));
+                avatar.setBackgroundTintList(ColorStateList.valueOf(
+                        getColor(c.anonymous ? R.color.ucf_grey : R.color.ucf_ink)));
                 ((TextView) item.findViewById(R.id.comment_meta)).setText(
                         c.authorName + " · " + ForumText.ago(System.currentTimeMillis(), c.createdAt));
                 ((TextView) item.findViewById(R.id.comment_body)).setText(c.body);
@@ -326,23 +429,18 @@ public class ForumActivity extends AppCompatActivity {
             }
             none.setVisibility(comments.isEmpty() ? View.VISIBLE : View.GONE);
             title.setText(comments.isEmpty() ? "Comments" : "Comments (" + comments.size() + ")");
-        };
-        refresh.run();
+        });
 
         sheet.findViewById(R.id.btn_send_comment).setOnClickListener(v -> {
-            if (forum.addComment(postId, user, input.getText().toString())) {
-                input.setText("");
-                refresh.run();
+            com.google.android.material.materialswitch.MaterialSwitch anon =
+                    sheet.findViewById(R.id.switch_comment_anonymous);
+            if (forum.addComment(postId, user, input.getText().toString(), anon.isChecked())) {
+                input.setText(""); // the new comment appears through the live listener
             }
         });
 
-        // keep the count on the feed row in step with what was added
-        dialog.setOnDismissListener(d -> {
-            ForumRepository.Post fresh = forum.getPost(postId, user.id);
-            if (fresh != null) bindCounts(row, fresh);
-        });
+        dialog.setOnDismissListener(d -> reg.remove());
         dialog.show();
-        dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 
     // ---------- chips ----------
